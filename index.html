@@ -1,9 +1,12 @@
+Đã chỉnh lại bộ tách câu và luồng nhập file trong index_6.html theo đúng yêu cầu của bạn:
+ * Nhận diện mẫu câu 1:, câu 2:: Tách từng câu theo mẫu câu <số>: (không phân biệt chữ hoa/thường), sau đó tự phân loại vào Phần I (A. B. C. D.), Phần II (a) b) c) d)), hoặc Phần III (trả lời ngắn).
+ * Đưa thẳng vào Ngân hàng đề: Ngay khi đọc xong tệp .pdf, .docx, .txt hoặc bấm phân tích văn bản dán vào, toàn bộ câu hỏi tách được sẽ nạp thẳng vào questionBank (lưu tự động vào localStorage và thêm vào đề hiện tại nếu bật tùy chọn), không cần bấm thêm bước xác nhận trung gian.
 <!DOCTYPE html>
 <html lang="vi">
 <head>
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
-    <title>NOCTORIUM MATH // Trình Tạo & Biên Soạn Đề Thi Toán</title>
+    <title>NOCTORIUM MATH // Trình Tạo & Biên Soạn Đề Thi Toán THPT (2025 - 2026)</title>
     
     <!-- Google Fonts -->
     <link rel="preconnect" href="https://fonts.googleapis.com">
@@ -20,6 +23,10 @@
 
     <!-- Lucide Icons -->
     <script src="https://unpkg.com/lucide@latest"></script>
+
+    <!-- PDF.js & Mammoth.js for importing .PDF and .DOCX question files -->
+    <script src="https://cdnjs.cloudflare.com/ajax/libs/pdf.js/3.11.174/pdf.min.js"></script>
+    <script src="https://cdnjs.cloudflare.com/ajax/libs/mammoth/1.6.0/mammoth.browser.min.js"></script>
 
     <script>
         tailwind.config = {
@@ -49,7 +56,6 @@
             background-color: #09090B;
             color: #F4F4F5;
         }
-        /* Custom Scrollbar */
         ::-webkit-scrollbar {
             width: 6px;
             height: 6px;
@@ -69,16 +75,41 @@
         .a4-paper {
             width: 210mm;
             min-height: 297mm;
-            padding: 18mm 20mm;
+            padding: 16mm 18mm;
             background: #FFFFFF;
             color: #000000;
             font-family: "Times New Roman", Times, serif;
             box-shadow: 0 20px 50px rgba(0, 0, 0, 0.7);
-            line-height: 1.45;
-            font-size: 12pt;
+            line-height: 1.42;
+            font-size: 11.5pt;
         }
         .a4-paper .katex {
-            font-size: 1.05em;
+            font-size: 1.04em;
+        }
+
+        /* Hình vẽ SVG trong ngân hàng câu hỏi (nền tối) */
+        .bank-diagram svg {
+            background: #FFFFFF;
+            border-radius: 4px;
+            padding: 4px;
+            max-height: 130px;
+            width: auto;
+            margin: 0 auto;
+            display: block;
+        }
+
+        /* Hình vẽ SVG trong khổ giấy in A4 */
+        .exam-diagram svg {
+            max-width: 100%;
+            height: auto;
+            display: block;
+            margin: 0 auto;
+        }
+        .exam-diagram img {
+            max-height: 170px;
+            width: auto;
+            display: block;
+            margin: 0 auto;
         }
 
         /* Print Media Query - Xuất đề thi chuẩn A4 khi bấm In / Lưu PDF */
@@ -99,7 +130,7 @@
                 width: 100%;
                 box-shadow: none !important;
                 margin: 0 !important;
-                padding: 15mm 18mm !important;
+                padding: 14mm 16mm !important;
             }
             .no-print {
                 display: none !important;
@@ -119,14 +150,14 @@
                 <h1 class="font-display font-bold text-sm tracking-wider uppercase text-white flex items-center gap-2">
                     NOCTORIUM <span class="text-noc-accent">//</span> MATH STUDIO
                 </h1>
-                <p class="text-[11px] text-zinc-400">Hệ thống biên soạn & xuất đề thi Toán học tự động</p>
+                <p class="text-[11px] text-zinc-400">Form đề thi THPT Lớp 12 (2025 – 2026): Trắc nghiệm 4 lựa chọn · Đúng/Sai · Trả lời ngắn</p>
             </div>
         </div>
 
         <div class="flex items-center gap-2">
             <button onclick="generateRandomExam()" class="px-3 py-1.5 bg-zinc-800 hover:bg-zinc-700 text-zinc-200 text-xs font-medium rounded border border-zinc-700 flex items-center gap-1.5 transition">
                 <i data-lucide="shuffle" class="w-3.5 h-3.5 text-noc-accent"></i>
-                Trộn đề ngẫu nhiên
+                Trộn đề chuẩn THPT
             </button>
             <button onclick="toggleAnswerKey()" id="btn-toggle-key" class="px-3 py-1.5 bg-zinc-800 hover:bg-zinc-700 text-zinc-200 text-xs font-medium rounded border border-zinc-700 flex items-center gap-1.5 transition">
                 <i data-lucide="eye" class="w-3.5 h-3.5 text-emerald-400"></i>
@@ -143,7 +174,7 @@
     <div class="flex-1 flex overflow-hidden">
         
         <!-- LEFT PANEL: Cấu hình & Ngân hàng câu hỏi -->
-        <aside class="w-[430px] bg-noc-surface border-r border-noc-border flex flex-col shrink-0 no-print">
+        <aside class="w-[465px] bg-noc-surface border-r border-noc-border flex flex-col shrink-0 no-print">
             <!-- Tabs -->
             <div class="flex border-b border-noc-border text-xs font-medium">
                 <button onclick="switchTab('tab-info')" id="btn-tab-info" class="flex-1 py-3 text-center border-b-2 border-noc-accent text-white bg-zinc-900/50">
@@ -153,12 +184,12 @@
                     2. Ngân hàng câu hỏi
                 </button>
                 <button onclick="switchTab('tab-create')" id="btn-tab-create" class="flex-1 py-3 text-center border-b-2 border-transparent text-zinc-400 hover:text-zinc-200">
-                    3. Soạn câu mới
+                    3. Nhập / Soạn câu
                 </button>
             </div>
 
             <!-- TAB 1: Thông tin đề thi -->
-            <div id="tab-info" class="p-4 overflow-y-auto space-y-4 flex-1 select-text">
+            <div id="tab-info" class="p-4 overflow-y-auto space-y-3.5 flex-1 select-text">
                 <div>
                     <label class="block text-xs font-medium text-zinc-400 mb-1">Đơn vị chủ quản (Sở / Trường)</label>
                     <input type="text" id="cfg-org" value="SỞ GIÁO DỤC VÀ ĐÀO TẠO HÀ NỘI" oninput="renderExam()"
@@ -171,13 +202,13 @@
                 </div>
                 <div>
                     <label class="block text-xs font-medium text-zinc-400 mb-1">Tiêu đề kỳ kiểm tra</label>
-                    <input type="text" id="cfg-title" value="ĐỀ KIỂM TRA GIỮA HỌC KỲ I - NĂM HỌC 2026 - 2027" oninput="renderExam()"
+                    <input type="text" id="cfg-title" value="ĐỀ KIỂM TRA ĐỊNH KỲ LỚP 12 (FORM THPT 2025 - 2026)" oninput="renderExam()"
                         class="w-full bg-noc-bg border border-noc-border rounded px-3 py-2 text-xs text-white focus:border-noc-accent focus:outline-none">
                 </div>
                 <div class="grid grid-cols-2 gap-3">
                     <div>
                         <label class="block text-xs font-medium text-zinc-400 mb-1">Môn thi</label>
-                        <input type="text" id="cfg-subject" value="TOÁN 12" oninput="renderExam()"
+                        <input type="text" id="cfg-subject" value="TOÁN HỌC - LỚP 12" oninput="renderExam()"
                             class="w-full bg-noc-bg border border-noc-border rounded px-3 py-2 text-xs text-white focus:border-noc-accent focus:outline-none">
                     </div>
                     <div>
@@ -189,11 +220,11 @@
                 <div class="grid grid-cols-2 gap-3">
                     <div>
                         <label class="block text-xs font-medium text-zinc-400 mb-1">Mã đề thi</label>
-                        <input type="text" id="cfg-code" value="101" oninput="renderExam()"
+                        <input type="text" id="cfg-code" value="0101" oninput="renderExam()"
                             class="w-full bg-noc-bg border border-noc-border rounded px-3 py-2 text-xs font-mono text-white focus:border-noc-accent focus:outline-none">
                     </div>
                     <div>
-                        <label class="block text-xs font-medium text-zinc-400 mb-1">Cột đáp án trắc nghiệm</label>
+                        <label class="block text-xs font-medium text-zinc-400 mb-1">Cột đáp án Phần I</label>
                         <select id="cfg-cols" onchange="renderExam()" class="w-full bg-noc-bg border border-noc-border rounded px-3 py-2 text-xs text-white focus:border-noc-accent focus:outline-none">
                             <option value="4">4 cột ngang (A, B, C, D)</option>
                             <option value="2">2 cột (A-B / C-D)</option>
@@ -202,12 +233,30 @@
                     </div>
                 </div>
 
-                <div class="pt-3 border-t border-noc-border">
+                <!-- Thống kê cấu trúc đề THPT 2025 - 2026 -->
+                <div class="p-2.5 rounded bg-zinc-900/90 border border-noc-border text-[11px] space-y-1">
+                    <div class="flex justify-between text-zinc-300 font-semibold">
+                        <span>Cấu trúc chuẩn THPT (2025 - 2026):</span>
+                        <span class="text-rose-400">22 câu (12 - 4 - 6)</span>
+                    </div>
+                    <div class="flex justify-between text-zinc-400">
+                        <span>• Phần I (4 lựa chọn): <b id="stat-p1" class="text-white">0</b>/12 câu (3,0đ)</span>
+                        <span>• Phần II (Đúng/Sai): <b id="stat-p2" class="text-white">0</b>/4 câu (4,0đ)</span>
+                    </div>
+                    <div class="text-zinc-400">
+                        <span>• Phần III (Trả lời ngắn): <b id="stat-p3" class="text-white">0</b>/6 câu (3,0đ)</span>
+                    </div>
+                </div>
+
+                <div class="pt-2 border-t border-noc-border">
                     <div class="flex items-center justify-between mb-2">
                         <span class="text-xs font-semibold text-zinc-300">Danh sách câu trong đề (<span id="selected-count">0</span> câu)</span>
-                        <button onclick="clearExam()" class="text-[11px] text-rose-400 hover:underline">Xóa tất cả</button>
+                        <div class="flex items-center gap-2">
+                            <button onclick="applyStandardTHPT()" class="text-[11px] text-emerald-400 hover:underline">Nạp đủ mẫu 22 câu</button>
+                            <button onclick="clearExam()" class="text-[11px] text-rose-400 hover:underline">Xóa tất cả</button>
+                        </div>
                     </div>
-                    <div id="selected-list" class="space-y-1.5 max-h-60 overflow-y-auto pr-1">
+                    <div id="selected-list" class="space-y-1.5 max-h-52 overflow-y-auto pr-1">
                         <!-- Rendered dynamically -->
                     </div>
                 </div>
@@ -216,190 +265,604 @@
             <!-- TAB 2: Ngân hàng câu hỏi -->
             <div id="tab-bank" class="hidden flex-col flex-1 overflow-hidden">
                 <div class="p-3 border-b border-noc-border space-y-2">
-                    <input type="text" id="bank-search" oninput="renderBank()" placeholder="Tìm theo chuyên đề, từ khóa..."
-                        class="w-full bg-noc-bg border border-noc-border rounded px-3 py-1.5 text-xs text-white focus:border-noc-accent focus:outline-none">
+                    <div class="flex gap-2">
+                        <input type="text" id="bank-search" oninput="renderBank()" placeholder="Tìm theo chuyên đề, từ khóa..."
+                            class="flex-1 bg-noc-bg border border-noc-border rounded px-3 py-1.5 text-xs text-white focus:border-noc-accent focus:outline-none">
+                        <label class="flex items-center gap-1.5 text-[11px] text-zinc-300 bg-noc-bg border border-noc-border rounded px-2.5 cursor-pointer select-none">
+                            <input type="checkbox" id="filter-has-diagram" onchange="renderBank()" class="accent-rose-600">
+                            Có hình
+                        </label>
+                    </div>
                     <div class="flex gap-1.5 overflow-x-auto pb-1">
-                        <button onclick="filterBank('ALL')" class="bank-filter-btn active px-2.5 py-1 rounded text-[11px] bg-noc-accent text-white">Tất cả</button>
-                        <button onclick="filterBank('Giải tích')" class="bank-filter-btn px-2.5 py-1 rounded text-[11px] bg-zinc-800 text-zinc-300 hover:bg-zinc-700">Giải tích</button>
-                        <button onclick="filterBank('Hình học')" class="bank-filter-btn px-2.5 py-1 rounded text-[11px] bg-zinc-800 text-zinc-300 hover:bg-zinc-700">Hình học</button>
-                        <button onclick="filterBank('Đại số')" class="bank-filter-btn px-2.5 py-1 rounded text-[11px] bg-zinc-800 text-zinc-300 hover:bg-zinc-700">Đại số</button>
-                        <button onclick="filterBank('Tự luận')" class="bank-filter-btn px-2.5 py-1 rounded text-[11px] bg-zinc-800 text-zinc-300 hover:bg-zinc-700">Tự luận</button>
+                        <button onclick="filterBank('ALL')" class="bank-filter-btn active px-2.5 py-1 rounded text-[11px] bg-noc-accent text-white shrink-0">Tất cả</button>
+                        <button onclick="filterBank('Phần I')" class="bank-filter-btn px-2.5 py-1 rounded text-[11px] bg-zinc-800 text-zinc-300 hover:bg-zinc-700 shrink-0">Phần I (4 chọn 1)</button>
+                        <button onclick="filterBank('Phần II')" class="bank-filter-btn px-2.5 py-1 rounded text-[11px] bg-zinc-800 text-zinc-300 hover:bg-zinc-700 shrink-0">Phần II (Đúng/Sai)</button>
+                        <button onclick="filterBank('Phần III')" class="bank-filter-btn px-2.5 py-1 rounded text-[11px] bg-zinc-800 text-zinc-300 hover:bg-zinc-700 shrink-0">Phần III (Trả lời ngắn)</button>
                     </div>
                 </div>
-                <div id="bank-list" class="p-3 overflow-y-auto space-y-2.5 flex-1 select-text">
+                <div id="bank-list" class="p-3 overflow-y-auto space-y-3 flex-1 select-text">
                     <!-- Bank questions injected here -->
                 </div>
             </div>
 
-            <!-- TAB 3: Soạn câu hỏi mới với LaTeX -->
-            <div id="tab-create" class="hidden p-4 overflow-y-auto space-y-3 flex-1 select-text">
-                <div class="grid grid-cols-2 gap-2">
-                    <div>
-                        <label class="block text-xs text-zinc-400 mb-1">Loại câu hỏi</label>
-                        <select id="new-type" onchange="toggleNewQuestionType()" class="w-full bg-noc-bg border border-noc-border rounded px-2.5 py-1.5 text-xs text-white">
-                            <option value="mcq">Trắc nghiệm (4 đáp án)</option>
-                            <option value="essay">Tự luận</option>
-                        </select>
-                    </div>
-                    <div>
-                        <label class="block text-xs text-zinc-400 mb-1">Chuyên đề</label>
-                        <select id="new-topic" class="w-full bg-noc-bg border border-noc-border rounded px-2.5 py-1.5 text-xs text-white">
-                            <option value="Giải tích">Giải tích</option>
-                            <option value="Hình học">Hình học</option>
-                            <option value="Đại số">Đại số</option>
-                            <option value="Tự luận">Tự luận</option>
-                        </select>
-                    </div>
+            <!-- TAB 3: Nhập từ File (.PDF, .DOCX, .TXT) hoặc Soạn thủ công -->
+            <div id="tab-create" class="hidden p-4 overflow-y-auto space-y-3.5 flex-1 select-text">
+                <!-- Sub-mode switcher -->
+                <div class="grid grid-cols-2 gap-1.5 bg-noc-bg p-1 rounded border border-noc-border">
+                    <button type="button" id="btn-mode-import" onclick="switchCreateMode('import')" class="py-1.5 text-xs font-semibold rounded bg-noc-accent text-white transition">
+                        📄 Ném file đề (.PDF / .DOCX)
+                    </button>
+                    <button type="button" id="btn-mode-manual" onclick="switchCreateMode('manual')" class="py-1.5 text-xs font-medium rounded text-zinc-400 hover:text-white transition">
+                        ✍️ Soạn thủ công
+                    </button>
                 </div>
 
-                <!-- LaTeX Quick Toolbar -->
-                <div>
-                    <label class="block text-xs text-zinc-400 mb-1">Chèn nhanh ký hiệu LaTeX</label>
-                    <div class="flex flex-wrap gap-1">
-                        <button type="button" onclick="insertLatex('\\frac{a}{b}')" class="px-2 py-1 bg-zinc-800 hover:bg-zinc-700 rounded text-[11px] font-mono">a/b</button>
-                        <button type="button" onclick="insertLatex('\\sqrt{x}')" class="px-2 py-1 bg-zinc-800 hover:bg-zinc-700 rounded text-[11px] font-mono">√x</button>
-                        <button type="button" onclick="insertLatex('\\int_{a}^{b} f(x)dx')" class="px-2 py-1 bg-zinc-800 hover:bg-zinc-700 rounded text-[11px] font-mono">∫</button>
-                        <button type="button" onclick="insertLatex('\\lim_{x \\to \\infty}')" class="px-2 py-1 bg-zinc-800 hover:bg-zinc-700 rounded text-[11px] font-mono">lim</button>
-                        <button type="button" onclick="insertLatex('\\log_{a}b')" class="px-2 py-1 bg-zinc-800 hover:bg-zinc-700 rounded text-[11px] font-mono">log</button>
-                        <button type="button" onclick="insertLatex('\\vec{u}')" class="px-2 py-1 bg-zinc-800 hover:bg-zinc-700 rounded text-[11px] font-mono">vec</button>
-                        <button type="button" onclick="insertLatex('x^2 + y^2 = R^2')" class="px-2 py-1 bg-zinc-800 hover:bg-zinc-700 rounded text-[11px] font-mono">x²</button>
+                <!-- MODE A: IMPORT FILE (.PDF, .DOCX, .TXT) -->
+                <div id="create-mode-import" class="space-y-3">
+                    <div id="file-dropzone"
+                        ondragover="event.preventDefault(); this.classList.add('border-noc-accent', 'bg-rose-950/20');"
+                        ondragleave="this.classList.remove('border-noc-accent', 'bg-rose-950/20');"
+                        ondrop="handleFileDrop(event)"
+                        onclick="document.getElementById('import-file-input').click()"
+                        class="border-2 border-dashed border-zinc-700 hover:border-noc-accent rounded-lg p-5 text-center cursor-pointer bg-noc-bg/70 transition space-y-1.5">
+                        <div class="w-10 h-10 mx-auto rounded-full bg-zinc-800 flex items-center justify-center text-noc-accent">
+                            <i data-lucide="upload-cloud" class="w-5 h-5"></i>
+                        </div>
+                        <p class="text-xs font-semibold text-white">Kéo thả file đề thi vào đây hoặc bấm để chọn</p>
+                        <p class="text-[11px] text-zinc-400">Hỗ trợ <b class="text-zinc-200">.PDF</b>, <b class="text-zinc-200">.DOCX</b> (Word), <b class="text-zinc-200">.TXT</b> — Tách theo <b class="text-emerald-400">câu 1:</b>, <b class="text-emerald-400">câu 2:</b> và nạp thẳng vào Ngân hàng đề</p>
+                        <input type="file" id="import-file-input" accept=".pdf,.docx,.txt" class="hidden" onchange="handleImportFile(event)">
                     </div>
-                </div>
 
-                <div>
-                    <label class="block text-xs text-zinc-400 mb-1">Nội dung câu hỏi (Dùng $...$ cho công thức)</label>
-                    <textarea id="new-question-text" rows="3" placeholder="Ví dụ: Tính tích phân $I = \int_{0}^{1} (2x + 1)dx$."
-                        class="w-full bg-noc-bg border border-noc-border rounded p-2.5 text-xs font-mono text-white focus:border-noc-accent focus:outline-none"></textarea>
-                </div>
-
-                <div id="new-mcq-options" class="space-y-2">
                     <div class="grid grid-cols-2 gap-2">
-                        <input type="text" id="opt-a" placeholder="Đáp án A (VD: $I = 2$)" class="bg-noc-bg border border-noc-border rounded px-2.5 py-1.5 text-xs font-mono text-white">
-                        <input type="text" id="opt-b" placeholder="Đáp án B (VD: $I = 3$)" class="bg-noc-bg border border-noc-border rounded px-2.5 py-1.5 text-xs font-mono text-white">
-                        <input type="text" id="opt-c" placeholder="Đáp án C (VD: $I = 1$)" class="bg-noc-bg border border-noc-border rounded px-2.5 py-1.5 text-xs font-mono text-white">
-                        <input type="text" id="opt-d" placeholder="Đáp án D (VD: $I = 0$)" class="bg-noc-bg border border-noc-border rounded px-2.5 py-1.5 text-xs font-mono text-white">
+                        <div>
+                            <label class="block text-[11px] text-zinc-400 mb-1">Chuyên đề mặc định khi nhập</label>
+                            <select id="import-default-topic" class="w-full bg-noc-bg border border-noc-border rounded px-2.5 py-1.5 text-xs text-white">
+                                <option value="Tổng hợp THPT">Tổng hợp THPT</option>
+                                <option value="Hàm số & Đồ thị">Hàm số & Đồ thị</option>
+                                <option value="Nguyên hàm & Tích phân">Nguyên hàm & Tích phân</option>
+                                <option value="Hình học Oxyz">Hình học Oxyz</option>
+                                <option value="Hình học không gian">Hình học không gian</option>
+                                <option value="Xác suất & Thống kê">Xác suất & Thống kê</option>
+                                <option value="Mũ & Logarit">Mũ & Logarit</option>
+                            </select>
+                        </div>
+                        <div class="flex items-end">
+                            <label class="flex items-center gap-2 text-xs text-zinc-300 bg-noc-bg border border-noc-border rounded px-2.5 py-1.5 w-full cursor-pointer">
+                                <input type="checkbox" id="import-auto-add-exam" checked class="accent-rose-600">
+                                <span>Đưa luôn vào đề đang soạn</span>
+                            </label>
+                        </div>
                     </div>
+
+                    <!-- Trạng thái xử lý file -->
+                    <div id="import-status" class="hidden p-2.5 rounded bg-zinc-900 border border-zinc-700 text-xs text-zinc-300"></div>
+
+                    <!-- Nhật ký câu hỏi vừa nạp thẳng vào Ngân hàng đề -->
+                    <div id="parsed-preview-wrapper" class="hidden space-y-2">
+                        <div class="flex items-center justify-between">
+                            <span class="text-xs font-semibold text-emerald-400">Đã nạp thẳng <span id="parsed-count">0</span> câu vào Ngân hàng đề:</span>
+                            <button type="button" onclick="switchTab('tab-bank')" class="px-2.5 py-1 bg-zinc-800 hover:bg-zinc-700 text-zinc-200 text-[11px] font-medium rounded border border-zinc-700 transition">
+                                Xem Ngân hàng →
+                            </button>
+                        </div>
+                        <div id="parsed-preview-list" class="space-y-1.5 max-h-[280px] overflow-y-auto pr-1">
+                        </div>
+                    </div>
+
+                    <!-- Tùy chọn dán nhanh văn bản copy từ Word/PDF -->
+                    <details class="bg-noc-bg border border-noc-border rounded p-2.5">
+                        <summary class="text-[11px] font-medium text-zinc-400 cursor-pointer hover:text-zinc-200">
+                            Hoặc dán nhanh đoạn văn bản đề thi copy từ Word / PDF...
+                        </summary>
+                        <div class="mt-2 space-y-2">
+                            <textarea id="paste-raw-text" rows="4" placeholder="Dán nội dung có dạng: câu 1: ... A. ... B. ... C. ... D. ..."
+                                class="w-full bg-zinc-950 border border-zinc-800 rounded p-2 text-xs font-mono text-white focus:border-noc-accent focus:outline-none"></textarea>
+                            <button type="button" onclick="parsePastedText()" class="w-full py-1.5 bg-zinc-800 hover:bg-zinc-700 text-white text-xs font-medium rounded">
+                                Tách & Nạp thẳng vào Ngân hàng
+                            </button>
+                        </div>
+                    </details>
+                </div>
+
+                <!-- MODE B: SOẠN THỦ CÔNG -->
+                <div id="create-mode-manual" class="hidden space-y-3">
+                    <div class="grid grid-cols-2 gap-2">
+                        <div>
+                            <label class="block text-xs text-zinc-400 mb-1">Dạng câu hỏi THPT</label>
+                            <select id="new-type" onchange="toggleNewQuestionType()" class="w-full bg-noc-bg border border-noc-border rounded px-2.5 py-1.5 text-xs text-white">
+                                <option value="mcq">Phần I: Trắc nghiệm (A, B, C, D)</option>
+                                <option value="tf">Phần II: Đúng / Sai (4 ý a, b, c, d)</option>
+                                <option value="short">Phần III: Trả lời ngắn (điền số)</option>
+                            </select>
+                        </div>
+                        <div>
+                            <label class="block text-xs text-zinc-400 mb-1">Chuyên đề Toán 12</label>
+                            <select id="new-topic" class="w-full bg-noc-bg border border-noc-border rounded px-2.5 py-1.5 text-xs text-white">
+                                <option value="Hàm số & Đồ thị">Hàm số & Đồ thị</option>
+                                <option value="Nguyên hàm & Tích phân">Nguyên hàm & Tích phân</option>
+                                <option value="Hình học Oxyz">Hình học Oxyz</option>
+                                <option value="Hình học không gian">Hình học không gian</option>
+                                <option value="Xác suất & Thống kê">Xác suất & Thống kê</option>
+                                <option value="Mũ & Logarit">Mũ & Logarit</option>
+                            </select>
+                        </div>
+                    </div>
+
                     <div>
-                        <label class="block text-xs text-zinc-400 mb-1">Đáp án đúng</label>
-                        <select id="opt-correct" class="w-full bg-noc-bg border border-noc-border rounded px-2.5 py-1.5 text-xs text-white">
-                            <option value="0">Đáp án A</option>
-                            <option value="1">Đáp án B</option>
-                            <option value="2">Đáp án C</option>
-                            <option value="3">Đáp án D</option>
-                        </select>
+                        <label class="block text-xs text-zinc-400 mb-1">Chèn nhanh ký hiệu toán học</label>
+                        <div class="flex flex-wrap gap-1">
+                            <button type="button" onclick="insertLatex('\\frac{a}{b}')" class="px-2 py-1 bg-zinc-800 hover:bg-zinc-700 rounded text-[11px] font-mono">a/b</button>
+                            <button type="button" onclick="insertLatex('\\sqrt{x}')" class="px-2 py-1 bg-zinc-800 hover:bg-zinc-700 rounded text-[11px] font-mono">√x</button>
+                            <button type="button" onclick="insertLatex('\\int_{a}^{b} f(x)dx')" class="px-2 py-1 bg-zinc-800 hover:bg-zinc-700 rounded text-[11px] font-mono">∫</button>
+                            <button type="button" onclick="insertLatex('\\vec{u}')" class="px-2 py-1 bg-zinc-800 hover:bg-zinc-700 rounded text-[11px] font-mono">vec</button>
+                            <button type="button" onclick="insertLatex('Oxyz')" class="px-2 py-1 bg-zinc-800 hover:bg-zinc-700 rounded text-[11px] font-mono">Oxyz</button>
+                            <button type="button" onclick="insertLatex('P(A|B)')" class="px-2 py-1 bg-zinc-800 hover:bg-zinc-700 rounded text-[11px] font-mono">P(A|B)</button>
+                        </div>
                     </div>
-                </div>
 
-                <div id="new-essay-solution" class="hidden">
-                    <label class="block text-xs text-zinc-400 mb-1">Hướng dẫn giải / Đáp số</label>
-                    <textarea id="opt-solution" rows="2" placeholder="Nhập lời giải tóm tắt..." class="w-full bg-noc-bg border border-noc-border rounded p-2 text-xs font-mono text-white"></textarea>
-                </div>
+                    <div>
+                        <label class="block text-xs text-zinc-400 mb-1">Nội dung câu hỏi</label>
+                        <textarea id="new-question-text" rows="2" placeholder="Nhập nội dung câu hỏi Toán 12..."
+                            class="w-full bg-noc-bg border border-noc-border rounded p-2.5 text-xs font-mono text-white focus:border-noc-accent focus:outline-none"></textarea>
+                    </div>
 
-                <button onclick="addCustomQuestion()" class="w-full py-2 bg-noc-accent hover:bg-noc-accentHover text-white text-xs font-semibold rounded transition">
-                    + Thêm vào đề thi & Ngân hàng
-                </button>
+                    <div class="p-2.5 bg-noc-bg border border-noc-border rounded space-y-2">
+                        <label class="block text-xs font-medium text-zinc-300">Hình minh họa (Tùy chọn)</label>
+                        <select id="new-diagram-preset" onchange="previewNewDiagram()" class="w-full bg-zinc-900 border border-zinc-700 rounded px-2.5 py-1.5 text-xs text-white">
+                            <option value="none">-- Không kèm hình vẽ --</option>
+                            <option value="cubic">Mẫu 1: Đồ thị hàm bậc ba</option>
+                            <option value="quartic">Mẫu 2: Đồ thị hàm trùng phương chữ W</option>
+                            <option value="rational">Mẫu 3: Đồ thị hàm phân thức</option>
+                            <option value="pyramid">Mẫu 4: Hình chóp S.ABCD (SA vuông góc đáy)</option>
+                            <option value="cone">Mẫu 5: Hình nón tròn xoay</option>
+                            <option value="cylinder">Mẫu 6: Hình trụ tròn xoay</option>
+                            <option value="parabola">Mẫu 7: Parabol y = -x² + 4</option>
+                            <option value="upload">Tải ảnh hình vẽ từ máy tính (.PNG, .JPG, .SVG)</option>
+                        </select>
+                        <div id="new-upload-box" class="hidden">
+                            <input type="file" id="new-diagram-file" accept="image/*" onchange="handleImageUpload(event)"
+                                class="w-full text-[11px] text-zinc-400 file:mr-2 file:py-1 file:px-2.5 file:rounded file:border-0 file:text-xs file:bg-zinc-800 file:text-white hover:file:bg-zinc-700">
+                        </div>
+                        <div id="new-diagram-preview" class="hidden bg-white rounded p-2 flex justify-center"></div>
+                    </div>
+
+                    <div id="new-mcq-options" class="space-y-2">
+                        <div class="grid grid-cols-2 gap-2">
+                            <input type="text" id="opt-a" placeholder="Phương án A" class="bg-noc-bg border border-noc-border rounded px-2.5 py-1.5 text-xs font-mono text-white">
+                            <input type="text" id="opt-b" placeholder="Phương án B" class="bg-noc-bg border border-noc-border rounded px-2.5 py-1.5 text-xs font-mono text-white">
+                            <input type="text" id="opt-c" placeholder="Phương án C" class="bg-noc-bg border border-noc-border rounded px-2.5 py-1.5 text-xs font-mono text-white">
+                            <input type="text" id="opt-d" placeholder="Phương án D" class="bg-noc-bg border border-noc-border rounded px-2.5 py-1.5 text-xs font-mono text-white">
+                        </div>
+                        <div>
+                            <label class="block text-xs text-zinc-400 mb-1">Đáp án đúng</label>
+                            <select id="opt-correct" class="w-full bg-noc-bg border border-noc-border rounded px-2.5 py-1.5 text-xs text-white">
+                                <option value="0">Đáp án A</option>
+                                <option value="1">Đáp án B</option>
+                                <option value="2">Đáp án C</option>
+                                <option value="3">Đáp án D</option>
+                            </select>
+                        </div>
+                    </div>
+
+                    <div id="new-tf-options" class="hidden space-y-2">
+                        <p class="text-[11px] text-zinc-400">Nhập 4 mệnh đề a), b), c), d) và chọn Đúng/Sai từng ý:</p>
+                        <div class="space-y-1.5">
+                            <div class="flex gap-1.5">
+                                <input type="text" id="tf-stmt-0" placeholder="Ý a)..." class="flex-1 bg-noc-bg border border-noc-border rounded px-2 py-1 text-xs font-mono text-white">
+                                <select id="tf-ans-0" class="bg-noc-bg border border-noc-border rounded px-2 py-1 text-xs text-white">
+                                    <option value="true">Đúng</option>
+                                    <option value="false">Sai</option>
+                                </select>
+                            </div>
+                            <div class="flex gap-1.5">
+                                <input type="text" id="tf-stmt-1" placeholder="Ý b)..." class="flex-1 bg-noc-bg border border-noc-border rounded px-2 py-1 text-xs font-mono text-white">
+                                <select id="tf-ans-1" class="bg-noc-bg border border-noc-border rounded px-2 py-1 text-xs text-white">
+                                    <option value="true">Đúng</option>
+                                    <option value="false">Sai</option>
+                                </select>
+                            </div>
+                            <div class="flex gap-1.5">
+                                <input type="text" id="tf-stmt-2" placeholder="Ý c)..." class="flex-1 bg-noc-bg border border-noc-border rounded px-2 py-1 text-xs font-mono text-white">
+                                <select id="tf-ans-2" class="bg-noc-bg border border-noc-border rounded px-2 py-1 text-xs text-white">
+                                    <option value="true">Đúng</option>
+                                    <option value="false">Sai</option>
+                                </select>
+                            </div>
+                            <div class="flex gap-1.5">
+                                <input type="text" id="tf-stmt-3" placeholder="Ý d)..." class="flex-1 bg-noc-bg border border-noc-border rounded px-2 py-1 text-xs font-mono text-white">
+                                <select id="tf-ans-3" class="bg-noc-bg border border-noc-border rounded px-2 py-1 text-xs text-white">
+                                    <option value="true">Đúng</option>
+                                    <option value="false">Sai</option>
+                                </select>
+                            </div>
+                        </div>
+                    </div>
+
+                    <div id="new-short-options" class="hidden">
+                        <label class="block text-xs text-zinc-400 mb-1">Đáp án trả lời ngắn (số thực / số nguyên)</label>
+                        <input type="text" id="opt-short-answer" placeholder="Ví dụ: 12,5 hoặc -3" class="w-full bg-noc-bg border border-noc-border rounded px-2.5 py-1.5 text-xs font-mono text-white">
+                    </div>
+
+                    <button onclick="addCustomQuestion()" class="w-full py-2 bg-noc-accent hover:bg-noc-accentHover text-white text-xs font-semibold rounded transition">
+                        + Thêm vào đề thi & Ngân hàng
+                    </button>
+                </div>
             </div>
         </aside>
 
         <!-- RIGHT PANEL: Bản xem trước khổ giấy A4 -->
         <main class="flex-1 bg-zinc-950 overflow-y-auto p-8 flex justify-center items-start">
             <div id="print-area" class="a4-paper select-text">
-                <!-- Nội dung đề thi A4 sẽ được render tại đây -->
+                <!-- Nội dung đề thi A4 chuẩn THPT 2025 - 2026 -->
             </div>
         </main>
     </div>
 
     <script>
-        // Ngân hàng câu hỏi Toán mẫu chuẩn LaTeX
+        const SVG_PRESETS = {
+            cubic: `
+                <svg viewBox="0 0 240 190" width="210" height="166" xmlns="http://www.w3.org/2000/svg">
+                    <defs>
+                        <marker id="arrow" viewBox="0 0 10 10" refX="8" refY="5" markerWidth="6" markerHeight="6" orient="auto-start-reverse">
+                            <path d="M 0 1 L 10 5 L 0 9 z" fill="#000"/>
+                        </marker>
+                    </defs>
+                    <line x1="20" y1="110" x2="222" y2="110" stroke="#000" stroke-width="1.2" marker-end="url(#arrow)"/>
+                    <line x1="120" y1="178" x2="120" y2="14" stroke="#000" stroke-width="1.2" marker-end="url(#arrow)"/>
+                    <text x="216" y="125" font-family="Times New Roman" font-style="italic" font-size="13">x</text>
+                    <text x="106" y="21" font-family="Times New Roman" font-style="italic" font-size="13">y</text>
+                    <text x="108" y="123" font-family="Times New Roman" font-style="italic" font-size="12">O</text>
+                    <line x1="88" y1="50" x2="88" y2="110" stroke="#000" stroke-width="0.9" stroke-dasharray="3,3"/>
+                    <line x1="88" y1="50" x2="120" y2="50" stroke="#000" stroke-width="0.9" stroke-dasharray="3,3"/>
+                    <line x1="152" y1="130" x2="152" y2="110" stroke="#000" stroke-width="0.9" stroke-dasharray="3,3"/>
+                    <line x1="152" y1="130" x2="120" y2="130" stroke="#000" stroke-width="0.9" stroke-dasharray="3,3"/>
+                    <text x="79" y="123" font-family="Times New Roman" font-size="12">-1</text>
+                    <text x="150" y="105" font-family="Times New Roman" font-size="12">1</text>
+                    <text x="125" y="54" font-family="Times New Roman" font-size="12">3</text>
+                    <text x="102" y="134" font-family="Times New Roman" font-size="12">-1</text>
+                    <text x="124" y="94" font-family="Times New Roman" font-size="12">1</text>
+                    <path d="M 64 172 C 74 102, 80 50, 88 50 C 99 50, 109 90, 120 90 C 131 90, 141 130, 152 130 C 160 130, 166 78, 176 18" 
+                          fill="none" stroke="#000" stroke-width="1.7"/>
+                    <circle cx="88" cy="50" r="2.2" fill="#000"/>
+                    <circle cx="120" cy="90" r="2" fill="#000"/>
+                    <circle cx="152" cy="130" r="2.2" fill="#000"/>
+                </svg>
+            `,
+            quartic: `
+                <svg viewBox="0 0 240 190" width="210" height="166" xmlns="http://www.w3.org/2000/svg">
+                    <defs>
+                        <marker id="arrow2" viewBox="0 0 10 10" refX="8" refY="5" markerWidth="6" markerHeight="6" orient="auto-start-reverse">
+                            <path d="M 0 1 L 10 5 L 0 9 z" fill="#000"/>
+                        </marker>
+                    </defs>
+                    <line x1="20" y1="78" x2="222" y2="78" stroke="#000" stroke-width="1.2" marker-end="url(#arrow2)"/>
+                    <line x1="120" y1="178" x2="120" y2="14" stroke="#000" stroke-width="1.2" marker-end="url(#arrow2)"/>
+                    <text x="216" y="93" font-family="Times New Roman" font-style="italic" font-size="13">x</text>
+                    <text x="106" y="21" font-family="Times New Roman" font-style="italic" font-size="13">y</text>
+                    <text x="107" y="91" font-family="Times New Roman" font-style="italic" font-size="12">O</text>
+                    <line x1="86" y1="78" x2="86" y2="122" stroke="#000" stroke-width="0.9" stroke-dasharray="3,3"/>
+                    <line x1="154" y1="78" x2="154" y2="122" stroke="#000" stroke-width="0.9" stroke-dasharray="3,3"/>
+                    <line x1="86" y1="122" x2="154" y2="122" stroke="#000" stroke-width="0.9" stroke-dasharray="3,3"/>
+                    <line x1="120" y1="100" x2="126" y2="100" stroke="#000" stroke-width="0.9" stroke-dasharray="2,2"/>
+                    <text x="77" y="72" font-family="Times New Roman" font-size="12">-1</text>
+                    <text x="151" y="72" font-family="Times New Roman" font-size="12">1</text>
+                    <text x="128" y="104" font-family="Times New Roman" font-size="12">-1</text>
+                    <text x="124" y="135" font-family="Times New Roman" font-size="12">-2</text>
+                    <path d="M 65 20 C 73 84, 79 122, 86 122 C 98 122, 109 100, 120 100 C 131 100, 142 122, 154 122 C 161 122, 167 84, 175 20" 
+                          fill="none" stroke="#000" stroke-width="1.7"/>
+                    <circle cx="86" cy="122" r="2.2" fill="#000"/>
+                    <circle cx="154" cy="122" r="2.2" fill="#000"/>
+                    <circle cx="120" cy="100" r="2.2" fill="#000"/>
+                </svg>
+            `,
+            rational: `
+                <svg viewBox="0 0 240 190" width="210" height="166" xmlns="http://www.w3.org/2000/svg">
+                    <defs>
+                        <marker id="arrow3" viewBox="0 0 10 10" refX="8" refY="5" markerWidth="6" markerHeight="6" orient="auto-start-reverse">
+                            <path d="M 0 1 L 10 5 L 0 9 z" fill="#000"/>
+                        </marker>
+                    </defs>
+                    <line x1="18" y1="130" x2="222" y2="130" stroke="#000" stroke-width="1.2" marker-end="url(#arrow3)"/>
+                    <line x1="90" y1="178" x2="90" y2="14" stroke="#000" stroke-width="1.2" marker-end="url(#arrow3)"/>
+                    <text x="216" y="144" font-family="Times New Roman" font-style="italic" font-size="13">x</text>
+                    <text x="77" y="21" font-family="Times New Roman" font-style="italic" font-size="13">y</text>
+                    <text x="77" y="143" font-family="Times New Roman" font-style="italic" font-size="12">O</text>
+                    <line x1="130" y1="18" x2="130" y2="174" stroke="#000" stroke-width="1" stroke-dasharray="4,3"/>
+                    <line x1="22" y1="82" x2="215" y2="82" stroke="#000" stroke-width="1" stroke-dasharray="4,3"/>
+                    <text x="133" y="143" font-family="Times New Roman" font-size="12">1</text>
+                    <text x="78" y="78" font-family="Times New Roman" font-size="12">2</text>
+                    <path d="M 24 89 C 75 91, 118 102, 123 172" fill="none" stroke="#000" stroke-width="1.7"/>
+                    <path d="M 137 20 C 142 66, 165 74, 212 75" fill="none" stroke="#000" stroke-width="1.7"/>
+                </svg>
+            `,
+            pyramid: `
+                <svg viewBox="0 0 240 190" width="210" height="166" xmlns="http://www.w3.org/2000/svg">
+                    <line x1="78" y1="112" x2="196" y2="112" stroke="#000" stroke-width="1.1" stroke-dasharray="4,3"/>
+                    <line x1="78" y1="112" x2="36" y2="158" stroke="#000" stroke-width="1.1" stroke-dasharray="4,3"/>
+                    <line x1="78" y1="28" x2="78" y2="112" stroke="#000" stroke-width="1.2" stroke-dasharray="4,3"/>
+                    <polyline points="78,101 89,101 89,112" fill="none" stroke="#000" stroke-width="1"/>
+                    <polyline points="78,103 70,111 70,121" fill="none" stroke="#000" stroke-width="1"/>
+                    <line x1="36" y1="158" x2="154" y2="158" stroke="#000" stroke-width="1.4"/>
+                    <line x1="154" y1="158" x2="196" y2="112" stroke="#000" stroke-width="1.4"/>
+                    <line x1="78" y1="28" x2="36" y2="158" stroke="#000" stroke-width="1.4"/>
+                    <line x1="78" y1="28" x2="154" y2="158" stroke="#000" stroke-width="1.4"/>
+                    <line x1="78" y1="28" x2="196" y2="112" stroke="#000" stroke-width="1.4"/>
+                    <text x="74" y="21" font-family="Times New Roman" font-style="italic" font-size="14" font-weight="bold">S</text>
+                    <text x="64" y="111" font-family="Times New Roman" font-style="italic" font-size="13">A</text>
+                    <text x="22" y="165" font-family="Times New Roman" font-style="italic" font-size="13">B</text>
+                    <text x="157" y="168" font-family="Times New Roman" font-style="italic" font-size="13">C</text>
+                    <text x="200" y="116" font-family="Times New Roman" font-style="italic" font-size="13">D</text>
+                </svg>
+            `,
+            cone: `
+                <svg viewBox="0 0 220 185" width="195" height="164" xmlns="http://www.w3.org/2000/svg">
+                    <path d="M 45 140 A 65 20 0 0 1 175 140" fill="none" stroke="#000" stroke-width="1.1" stroke-dasharray="4,3"/>
+                    <path d="M 45 140 A 65 20 0 0 0 175 140" fill="none" stroke="#000" stroke-width="1.4"/>
+                    <line x1="110" y1="25" x2="110" y2="140" stroke="#000" stroke-width="1.1" stroke-dasharray="4,3"/>
+                    <line x1="110" y1="140" x2="175" y2="140" stroke="#000" stroke-width="1.1" stroke-dasharray="4,3"/>
+                    <polyline points="110,130 120,130 120,140" fill="none" stroke="#000" stroke-width="1"/>
+                    <line x1="110" y1="25" x2="45" y2="140" stroke="#000" stroke-width="1.4"/>
+                    <line x1="110" y1="25" x2="175" y2="140" stroke="#000" stroke-width="1.4"/>
+                    <text x="106" y="19" font-family="Times New Roman" font-style="italic" font-size="14" font-weight="bold">S</text>
+                    <text x="101" y="154" font-family="Times New Roman" font-style="italic" font-size="13">O</text>
+                    <text x="179" y="144" font-family="Times New Roman" font-style="italic" font-size="13">A</text>
+                    <text x="96" y="88" font-family="Times New Roman" font-style="italic" font-size="12">h</text>
+                    <text x="140" y="136" font-family="Times New Roman" font-style="italic" font-size="12">r</text>
+                </svg>
+            `,
+            cylinder: `
+                <svg viewBox="0 0 220 185" width="195" height="164" xmlns="http://www.w3.org/2000/svg">
+                    <ellipse cx="110" cy="40" rx="60" ry="18" fill="none" stroke="#000" stroke-width="1.4"/>
+                    <path d="M 50 140 A 60 18 0 0 1 170 140" fill="none" stroke="#000" stroke-width="1.1" stroke-dasharray="4,3"/>
+                    <path d="M 50 140 A 60 18 0 0 0 170 140" fill="none" stroke="#000" stroke-width="1.4"/>
+                    <line x1="50" y1="40" x2="50" y2="140" stroke="#000" stroke-width="1.4"/>
+                    <line x1="170" y1="40" x2="170" y2="140" stroke="#000" stroke-width="1.4"/>
+                    <line x1="110" y1="14" x2="110" y2="168" stroke="#000" stroke-width="1" stroke-dasharray="4,3"/>
+                    <line x1="110" y1="40" x2="170" y2="40" stroke="#000" stroke-width="1" stroke-dasharray="3,2"/>
+                    <text x="114" y="35" font-family="Times New Roman" font-style="italic" font-size="13">O'</text>
+                    <text x="114" y="156" font-family="Times New Roman" font-style="italic" font-size="13">O</text>
+                    <text x="137" y="35" font-family="Times New Roman" font-style="italic" font-size="12">R</text>
+                    <text x="35" y="94" font-family="Times New Roman" font-style="italic" font-size="12">h</text>
+                </svg>
+            `,
+            parabola: `
+                <svg viewBox="0 0 240 190" width="210" height="166" xmlns="http://www.w3.org/2000/svg">
+                    <defs>
+                        <marker id="arrow4" viewBox="0 0 10 10" refX="8" refY="5" markerWidth="6" markerHeight="6" orient="auto-start-reverse">
+                            <path d="M 0 1 L 10 5 L 0 9 z" fill="#000"/>
+                        </marker>
+                    </defs>
+                    <line x1="20" y1="142" x2="222" y2="142" stroke="#000" stroke-width="1.2" marker-end="url(#arrow4)"/>
+                    <line x1="120" y1="176" x2="120" y2="14" stroke="#000" stroke-width="1.2" marker-end="url(#arrow4)"/>
+                    <text x="215" y="156" font-family="Times New Roman" font-style="italic" font-size="13">x</text>
+                    <text x="106" y="21" font-family="Times New Roman" font-style="italic" font-size="13">y</text>
+                    <text x="108" y="155" font-family="Times New Roman" font-style="italic" font-size="12">O</text>
+                    <text x="61" y="155" font-family="Times New Roman" font-size="12">-2</text>
+                    <text x="169" y="155" font-family="Times New Roman" font-size="12">2</text>
+                    <text x="125" y="45" font-family="Times New Roman" font-size="12">4</text>
+                    <path d="M 68 142 C 92 14, 148 14, 172 142" fill="none" stroke="#000" stroke-width="1.7"/>
+                    <circle cx="120" cy="42" r="2.2" fill="#000"/>
+                    <circle cx="68" cy="142" r="2" fill="#000"/>
+                    <circle cx="172" cy="142" r="2" fill="#000"/>
+                </svg>
+            `
+        };
+
         let questionBank = [
             {
                 id: 1,
-                topic: 'Giải tích',
-                type: 'mcq',
-                level: 'Nhận biết',
-                question: 'Cho hàm số $y = x^3 - 3x^2 + 2$. Hàm số đồng biến trên khoảng nào dưới đây?',
-                options: ['$(0; 2)$', '$(-\\infty; 0)$ và $(2; +\\infty)$', '$(-\\infty; 2)$', '$(0; +\\infty)$'],
+                part: 'Phần I',
+                topic: 'Hàm số & Đồ thị',
+                question: 'Cho hàm số bậc ba $y = f(x)$ có đồ thị như hình vẽ bên. Hàm số đã cho đồng biến trên khoảng nào?',
+                diagram: SVG_PRESETS.cubic,
+                options: ['$(-1; 1)$', '$(-\\infty; -1)$', '$(-1; 3)$', '$(1; 3)$'],
                 correct: 1
             },
             {
                 id: 2,
-                topic: 'Giải tích',
-                type: 'mcq',
-                level: 'Thông hiểu',
-                question: 'Tính tích phân $I = \\int_{0}^{\\frac{\\pi}{2}} \\sin x \\, dx$.',
-                options: ['$I = 0$', '$I = -1$', '$I = 1$', '$I = \\frac{\\pi}{2}$'],
-                correct: 2
+                part: 'Phần I',
+                topic: 'Hàm số & Đồ thị',
+                question: 'Đường cong trong hình vẽ bên là đồ thị của hàm số nào dưới đây?',
+                diagram: SVG_PRESETS.rational,
+                options: ['$y = \\frac{2x-1}{x-1}$', '$y = \\frac{x+1}{x-1}$', '$y = \\frac{2x+1}{x+1}$', '$y = \\frac{-2x+1}{x-1}$'],
+                correct: 0
             },
             {
                 id: 3,
-                topic: 'Đại số',
-                type: 'mcq',
-                level: 'Nhận biết',
+                part: 'Phần I',
+                topic: 'Hàm số & Đồ thị',
+                question: 'Giá trị cực tiểu của hàm số trùng phương có đồ thị như hình vẽ dưới đây bằng:',
+                diagram: SVG_PRESETS.quartic,
+                options: ['$-2$', '$-1$', '$1$', '$0$'],
+                correct: 0
+            },
+            {
+                id: 4,
+                part: 'Phần I',
+                topic: 'Nguyên hàm & Tích phân',
+                question: 'Tính tích phân $I = \\int_{0}^{\\frac{\\pi}{2}} \\sin x \\, dx$.',
+                options: ['$0$', '$-1$', '$1$', '$\\frac{\\pi}{2}$'],
+                correct: 2
+            },
+            {
+                id: 5,
+                part: 'Phần I',
+                topic: 'Nguyên hàm & Tích phân',
+                question: 'Diện tích hình phẳng giới hạn bởi parabol $y = -x^2 + 4$ (hình vẽ) và trục hoành bằng:',
+                diagram: SVG_PRESETS.parabola,
+                options: ['$\\frac{32}{3}$', '$\\frac{16}{3}$', '$8$', '$\\frac{64}{3}$'],
+                correct: 0
+            },
+            {
+                id: 6,
+                part: 'Phần I',
+                topic: 'Mũ & Logarit',
                 question: 'Tập nghiệm của bất phương trình $\\log_2(x - 1) < 3$ là:',
                 options: ['$(1; 9)$', '$(-\\infty; 9)$', '$(1; 7)$', '$(9; +\\infty)$'],
                 correct: 0
             },
             {
-                id: 4,
-                topic: 'Hình học',
-                type: 'mcq',
-                level: 'Thông hiểu',
-                question: 'Trong không gian $Oxyz$, cho mặt cầu $(S): (x-1)^2 + (y+2)^2 + z^2 = 9$. Tọa độ tâm $I$ và bán kính $R$ của mặt cầu $(S)$ là:',
-                options: ['$I(-1; 2; 0), R = 3$', '$I(1; -2; 0), R = 9$', '$I(1; -2; 0), R = 3$', '$I(-1; 2; 0), R = 9$'],
-                correct: 2
-            },
-            {
-                id: 5,
-                topic: 'Hình học',
-                type: 'mcq',
-                level: 'Vận dụng',
-                question: 'Thể tích của khối chóp có diện tích đáy $B = 6a^2$ và chiều cao $h = 2a$ bằng:',
-                options: ['$12a^3$', '$4a^3$', '$6a^3$', '$2a^3$'],
-                correct: 1
-            },
-            {
-                id: 6,
-                topic: 'Giải tích',
-                type: 'mcq',
-                level: 'Vận dụng',
-                question: 'Tìm giá trị cực tiểu $y_{CT}$ của hàm số $y = x^4 - 2x^2 + 3$.',
-                options: ['$y_{CT} = 3$', '$y_{CT} = 1$', '$y_{CT} = 2$', '$y_{CT} = 0$'],
-                correct: 2
-            },
-            {
                 id: 7,
-                topic: 'Đại số',
-                type: 'mcq',
-                level: 'Thông hiểu',
+                part: 'Phần I',
+                topic: 'Hình học không gian',
+                question: 'Cho hình chóp $S.ABCD$ có đáy $ABCD$ là hình vuông cạnh $a$, $SA \\perp (ABCD)$ và $SA = a\\sqrt{3}$. Thể tích khối chóp $S.ABCD$ bằng:',
+                diagram: SVG_PRESETS.pyramid,
+                options: ['$\\frac{a^3\\sqrt{3}}{3}$', '$a^3\\sqrt{3}$', '$\\frac{a^3\\sqrt{3}}{2}$', '$\\frac{a^3}{3}$'],
+                correct: 0
+            },
+            {
+                id: 8,
+                part: 'Phần I',
+                topic: 'Hình học không gian',
+                question: 'Cho hình nón có bán kính đáy $r = 3$ và chiều cao $h = 4$ (hình vẽ). Diện tích xung quanh của hình nón bằng:',
+                diagram: SVG_PRESETS.cone,
+                options: ['$15\\pi$', '$12\\pi$', '$24\\pi$', '$30\\pi$'],
+                correct: 0
+            },
+            {
+                id: 9,
+                part: 'Phần I',
+                topic: 'Hình học không gian',
+                question: 'Cho hình trụ có bán kính đáy $R = 5$ và chiều cao $h = 6$ (hình vẽ). Thể tích khối trụ bằng:',
+                diagram: SVG_PRESETS.cylinder,
+                options: ['$150\\pi$', '$50\\pi$', '$30\\pi$', '$75\\pi$'],
+                correct: 0
+            },
+            {
+                id: 10,
+                part: 'Phần I',
+                topic: 'Hình học Oxyz',
+                question: 'Trong không gian $Oxyz$, cho mặt cầu $(S): (x-1)^2 + (y+2)^2 + z^2 = 9$. Tọa độ tâm $I$ và bán kính $R$ của $(S)$ là:',
+                options: ['$I(-1;2;0), R=3$', '$I(1;-2;0), R=9$', '$I(1;-2;0), R=3$', '$I(-1;2;0), R=9$'],
+                correct: 2
+            },
+            {
+                id: 11,
+                part: 'Phần I',
+                topic: 'Xác suất & Thống kê',
                 question: 'Có bao nhiêu cách chọn $3$ học sinh từ một nhóm gồm $10$ học sinh để làm trực nhật?',
                 options: ['$A_{10}^3$', '$C_{10}^3$', '$10^3$', '$3!$'],
                 correct: 1
             },
             {
-                id: 8,
-                topic: 'Tự luận',
-                type: 'essay',
-                level: 'Vận dụng cao',
-                question: 'Giải phương trình mũ sau trên tập số thực: $4^x - 5 \\cdot 2^x + 4 = 0$.',
-                solution: 'Đặt $t = 2^x$ ($t > 0$). Phương trình trở thành $t^2 - 5t + 4 = 0 \\Leftrightarrow t = 1$ hoặc $t = 4$. Vậy $x = 0$ hoặc $x = 2$.'
+                id: 12,
+                part: 'Phần I',
+                topic: 'Hàm số & Đồ thị',
+                question: 'Cho cấp số cộng $(u_n)$ có $u_1 = 2$ và công sai $d = 3$. Giá trị của $u_5$ bằng:',
+                options: ['$14$', '$17$', '$11$', '$32$'],
+                correct: 0
             },
             {
-                id: 9,
-                topic: 'Tự luận',
-                type: 'essay',
-                level: 'Vận dụng',
-                question: 'Cho hình chóp $S.ABCD$ có đáy $ABCD$ là hình vuông cạnh $a$, cạnh bên $SA \\perp (ABCD)$ và $SA = a\\sqrt{3}$. Tính góc giữa đường thẳng $SC$ và mặt phẳng $(ABCD)$.',
-                solution: 'Vì $SA \\perp (ABCD)$ nên hình chiếu của $SC$ lên $(ABCD)$ là $AC$. Ta có $AC = a\\sqrt{2}$, $\\tan \\widehat{SCA} = \\frac{SA}{AC} = \\frac{a\\sqrt{3}}{a\\sqrt{2}} = \\frac{\\sqrt{6}}{2}$.'
+                id: 13,
+                part: 'Phần II',
+                topic: 'Hàm số & Đồ thị',
+                question: 'Cho hàm số $y = f(x)$ có đồ thị hàm bậc ba như hình vẽ bên. Xét tính đúng sai của các mệnh đề sau:',
+                diagram: SVG_PRESETS.cubic,
+                statements: [
+                    { text: 'Hàm số đạt cực đại tại $x = -1$ và giá trị cực đại bằng $3$.', ans: true },
+                    { text: 'Đồ thị hàm số có tâm đối xứng là điểm $I(0; 1)$.', ans: true },
+                    { text: 'Phương trình $f(x) = 3$ có đúng $2$ nghiệm phân biệt.', ans: true },
+                    { text: 'Hàm số nghịch biến trên khoảng $(1; +\\infty)$.', ans: false }
+                ]
+            },
+            {
+                id: 14,
+                part: 'Phần II',
+                topic: 'Hình học không gian',
+                question: 'Cho hình chóp $S.ABCD$ có đáy $ABCD$ là hình vuông cạnh $a$, cạnh bên $SA \\perp (ABCD)$ và $SA = a\\sqrt{3}$ như hình vẽ:',
+                diagram: SVG_PRESETS.pyramid,
+                statements: [
+                    { text: '$BC \\perp (SAB)$.', ans: true },
+                    { text: 'Góc giữa đường thẳng $SC$ và mặt phẳng $(ABCD)$ bằng $60^\\circ$.', ans: true },
+                    { text: 'Thể tích khối chóp $S.ABCD$ bằng $a^3\\sqrt{3}$.', ans: false },
+                    { text: 'Khoảng cách từ $A$ đến mặt phẳng $(SCD)$ bằng $\\frac{a\\sqrt{3}}{2}$.', ans: true }
+                ]
+            },
+            {
+                id: 15,
+                part: 'Phần II',
+                topic: 'Nguyên hàm & Tích phân',
+                question: 'Cho hàm số $f(x) = -x^2 + 4$ có đồ thị parabol như hình vẽ bên:',
+                diagram: SVG_PRESETS.parabola,
+                statements: [
+                    { text: 'Một nguyên hàm của $f(x)$ là $F(x) = -\\frac{x^3}{3} + 4x + 2026$.', ans: true },
+                    { text: '$\\int_{-2}^{2} f(x)\\,dx = 0$.', ans: false },
+                    { text: 'Diện tích hình phẳng giới hạn bởi đồ thị $y = f(x)$ và trục $Ox$ bằng $\\frac{32}{3}$.', ans: true },
+                    { text: 'Thể tích khối tròn xoay khi quay hình phẳng giới hạn bởi $y = f(x)$ ($y \\ge 0$) và trục $Ox$ quanh trục $Ox$ là $\\frac{512\\pi}{15}$.', ans: true }
+                ]
+            },
+            {
+                id: 16,
+                part: 'Phần II',
+                topic: 'Xác suất & Thống kê',
+                question: 'Một hộp chứa $6$ bi xanh và $4$ bi đỏ có cùng kích thước. Lấy ngẫu nhiên lần lượt $2$ bi không hoàn lại:',
+                diagram: null,
+                statements: [
+                    { text: 'Số phần tử của không gian mẫu là $n(\\Omega) = 90$.', ans: true },
+                    { text: 'Xác suất để lần thứ nhất lấy được bi xanh là $0,6$.', ans: true },
+                    { text: 'Xác suất để lấy được cả $2$ bi xanh là $\\frac{2}{5}$.', ans: false },
+                    { text: 'Biết lần thứ nhất lấy được bi xanh, xác suất lần thứ hai lấy được bi đỏ là $\\frac{4}{9}$.', ans: true }
+                ]
+            },
+            {
+                id: 17,
+                part: 'Phần III',
+                topic: 'Hàm số & Đồ thị',
+                question: 'Từ đồ thị hàm bậc ba ở hình vẽ, tìm tổng tung độ các điểm cực trị của hàm số $y = f(x)$.',
+                diagram: SVG_PRESETS.cubic,
+                answer: '2'
+            },
+            {
+                id: 18,
+                part: 'Phần III',
+                topic: 'Nguyên hàm & Tích phân',
+                question: 'Cho hình phẳng giới hạn bởi parabol $y = -x^2 + 4$ (hình vẽ) và trục $Ox$. Tính diện tích hình phẳng đó (làm tròn đến hàng phần trăm).',
+                diagram: SVG_PRESETS.parabola,
+                answer: '10,67'
+            },
+            {
+                id: 19,
+                part: 'Phần III',
+                topic: 'Hình học không gian',
+                question: 'Cho hình chóp $S.ABCD$ có đáy là hình vuông cạnh $2$, $SA \\perp (ABCD)$ và $SA = \\sqrt{3}$. Tính thể tích khối chóp $S.ABCD$ (làm tròn đến hàng phần trăm).',
+                diagram: SVG_PRESETS.pyramid,
+                answer: '2,31'
+            },
+            {
+                id: 20,
+                part: 'Phần III',
+                topic: 'Hình học không gian',
+                question: 'Cho hình trụ có bán kính đáy $R = 5$ và chiều cao $h = 6$. Tính thể tích khối trụ theo đơn vị $\\pi$ (nhập hệ số đứng trước $\\pi$).',
+                diagram: SVG_PRESETS.cylinder,
+                answer: '150'
+            },
+            {
+                id: 21,
+                part: 'Phần III',
+                topic: 'Mũ & Logarit',
+                question: 'Có bao nhiêu số nguyên $x$ thỏa mãn bất phương trình $2^{x^2 - 3x} \\le 16$?',
+                diagram: null,
+                answer: '5'
+            },
+            {
+                id: 22,
+                part: 'Phần III',
+                topic: 'Xác suất & Thống kê',
+                question: 'Một lớp có $40$ học sinh, trong đó có $24$ học sinh thích Toán và $18$ học sinh thích Lý, $8$ học sinh thích cả hai môn. Chọn ngẫu nhiên $1$ học sinh, tính xác suất để học sinh đó không thích môn nào trong hai môn trên.',
+                diagram: null,
+                answer: '0,15'
             }
         ];
 
-        // Danh sách ID các câu đang được chọn trong đề thi
-        let selectedIds = [1, 2, 3, 4, 5, 8];
+        let selectedIds = questionBank.map(q => q.id);
         let currentFilter = 'ALL';
         let showAnswerKey = false;
+        let uploadedImageBase64 = '';
+        let parsedImportQuestions = [];
+        const STORAGE_KEY_BANK = 'noctorium_thpt_custom_bank_v1';
 
-        // Khởi tạo icons & giao diện
         document.addEventListener('DOMContentLoaded', () => {
+            loadSavedCustomQuestions();
             lucide.createIcons();
             renderBank();
             renderExam();
@@ -425,10 +888,12 @@
             activeBtn.classList.add('border-noc-accent', 'text-white', 'bg-zinc-900/50');
         }
 
-        function filterBank(topic) {
-            currentFilter = topic;
+        function filterBank(partName) {
+            currentFilter = partName;
             document.querySelectorAll('.bank-filter-btn').forEach(btn => {
-                if (btn.textContent.trim() === topic || (topic === 'ALL' && btn.textContent.trim() === 'Tất cả')) {
+                const label = btn.textContent.trim();
+                const isMatch = (partName === 'ALL' && label === 'Tất cả') || label.startsWith(partName);
+                if (isMatch) {
                     btn.classList.remove('bg-zinc-800', 'text-zinc-300');
                     btn.classList.add('bg-noc-accent', 'text-white');
                 } else {
@@ -442,27 +907,37 @@
         function renderBank() {
             const container = document.getElementById('bank-list');
             const keyword = document.getElementById('bank-search').value.toLowerCase();
+            const onlyWithDiagram = document.getElementById('filter-has-diagram').checked;
 
             const filtered = questionBank.filter(q => {
-                const matchTopic = currentFilter === 'ALL' || q.topic === currentFilter;
+                const matchPart = currentFilter === 'ALL' || q.part === currentFilter;
                 const matchText = q.question.toLowerCase().includes(keyword) || q.topic.toLowerCase().includes(keyword);
-                return matchTopic && matchText;
+                const matchDiagram = !onlyWithDiagram || Boolean(q.diagram);
+                return matchPart && matchText && matchDiagram;
             });
 
             container.innerHTML = filtered.map(q => {
                 const isSelected = selectedIds.includes(q.id);
+                const diagramPreview = q.diagram ? `
+                    <div class="mt-2 p-2 bg-zinc-900/80 rounded border border-zinc-800 bank-diagram">
+                        ${q.diagram}
+                    </div>
+                ` : '';
+
                 return `
                     <div class="p-3 rounded bg-noc-bg border ${isSelected ? 'border-noc-accent/60' : 'border-noc-border'} hover:border-zinc-600 transition">
                         <div class="flex items-center justify-between mb-1.5">
-                            <div class="flex items-center gap-1.5">
+                            <div class="flex items-center gap-1.5 flex-wrap">
+                                <span class="px-1.5 py-0.5 text-[10px] rounded bg-rose-950 text-rose-300 border border-rose-800/60 font-semibold">${q.part}</span>
                                 <span class="px-1.5 py-0.5 text-[10px] rounded bg-zinc-800 text-zinc-300 font-medium">${q.topic}</span>
-                                <span class="px-1.5 py-0.5 text-[10px] rounded bg-zinc-900 text-zinc-400 border border-zinc-800">${q.level}</span>
+                                ${q.diagram ? '<span class="px-1.5 py-0.5 text-[10px] rounded bg-emerald-950 text-emerald-300 border border-emerald-800/60">Có hình vẽ</span>' : ''}
                             </div>
-                            <button onclick="toggleQuestion(${q.id})" class="px-2 py-0.5 rounded text-[11px] font-medium transition ${isSelected ? 'bg-rose-950 text-rose-300 border border-rose-800' : 'bg-zinc-800 hover:bg-noc-accent text-white'}">
+                            <button onclick="toggleQuestion(${q.id})" class="px-2 py-0.5 rounded text-[11px] font-medium shrink-0 transition ${isSelected ? 'bg-rose-950 text-rose-300 border border-rose-800' : 'bg-zinc-800 hover:bg-noc-accent text-white'}">
                                 ${isSelected ? '✓ Đã chọn' : '+ Thêm vào đề'}
                             </button>
                         </div>
-                        <div class="text-xs text-zinc-200 leading-relaxed math-render">${q.question}</div>
+                        <div class="text-xs text-zinc-200 leading-relaxed math-render">${formatPlainMathText(q.question)}</div>
+                        ${diagramPreview}
                     </div>
                 `;
             }).join('');
@@ -495,10 +970,22 @@
             renderExam();
         }
 
+        function applyStandardTHPT() {
+            const p1 = questionBank.filter(q => q.part === 'Phần I').slice(0, 12).map(q => q.id);
+            const p2 = questionBank.filter(q => q.part === 'Phần II').slice(0, 4).map(q => q.id);
+            const p3 = questionBank.filter(q => q.part === 'Phần III').slice(0, 6).map(q => q.id);
+            selectedIds = [...p1, ...p2, ...p3];
+            renderBank();
+            renderExam();
+        }
+
         function generateRandomExam() {
-            const shuffled = [...questionBank].sort(() => 0.5 - Math.random());
-            selectedIds = shuffled.slice(0, 6).map(q => q.id);
-            document.getElementById('cfg-code').value = Math.floor(100 + Math.random() * 899);
+            const shuffleArr = arr => [...arr].sort(() => 0.5 - Math.random());
+            const p1 = shuffleArr(questionBank.filter(q => q.part === 'Phần I')).slice(0, 12).map(q => q.id);
+            const p2 = shuffleArr(questionBank.filter(q => q.part === 'Phần II')).slice(0, 4).map(q => q.id);
+            const p3 = shuffleArr(questionBank.filter(q => q.part === 'Phần III')).slice(0, 6).map(q => q.id);
+            selectedIds = [...p1, ...p2, ...p3];
+            document.getElementById('cfg-code').value = '0' + Math.floor(101 + Math.random() * 898);
             renderBank();
             renderExam();
         }
@@ -512,13 +999,46 @@
 
         function toggleNewQuestionType() {
             const type = document.getElementById('new-type').value;
-            if (type === 'mcq') {
-                document.getElementById('new-mcq-options').classList.remove('hidden');
-                document.getElementById('new-essay-solution').classList.add('hidden');
+            document.getElementById('new-mcq-options').classList.toggle('hidden', type !== 'mcq');
+            document.getElementById('new-tf-options').classList.toggle('hidden', type !== 'tf');
+            document.getElementById('new-short-options').classList.toggle('hidden', type !== 'short');
+        }
+
+        function previewNewDiagram() {
+            const preset = document.getElementById('new-diagram-preset').value;
+            const uploadBox = document.getElementById('new-upload-box');
+            const previewBox = document.getElementById('new-diagram-preview');
+
+            if (preset === 'none') {
+                uploadBox.classList.add('hidden');
+                previewBox.classList.add('hidden');
+                previewBox.innerHTML = '';
+            } else if (preset === 'upload') {
+                uploadBox.classList.remove('hidden');
+                if (uploadedImageBase64) {
+                    previewBox.classList.remove('hidden');
+                    previewBox.innerHTML = `<img src="${uploadedImageBase64}" class="max-h-36 object-contain">`;
+                } else {
+                    previewBox.classList.add('hidden');
+                }
             } else {
-                document.getElementById('new-mcq-options').classList.add('hidden');
-                document.getElementById('new-essay-solution').classList.remove('hidden');
+                uploadBox.classList.add('hidden');
+                previewBox.classList.remove('hidden');
+                previewBox.innerHTML = SVG_PRESETS[preset] || '';
             }
+        }
+
+        function handleImageUpload(event) {
+            const file = event.target.files[0];
+            if (!file) return;
+            const reader = new FileReader();
+            reader.onload = function(e) {
+                uploadedImageBase64 = e.target.result;
+                const previewBox = document.getElementById('new-diagram-preview');
+                previewBox.classList.remove('hidden');
+                previewBox.innerHTML = `<img src="${uploadedImageBase64}" class="max-h-36 object-contain">`;
+            };
+            reader.readAsDataURL(file);
         }
 
         function insertLatex(snippet) {
@@ -535,10 +1055,18 @@
             const type = document.getElementById('new-type').value;
             const topic = document.getElementById('new-topic').value;
             const qText = document.getElementById('new-question-text').value.trim();
+            const preset = document.getElementById('new-diagram-preset').value;
 
             if (!qText) {
                 alert('Vui lòng nhập nội dung câu hỏi!');
                 return;
+            }
+
+            let diagramHtml = null;
+            if (preset === 'upload' && uploadedImageBase64) {
+                diagramHtml = `<img src="${uploadedImageBase64}" alt="Hình minh họa">`;
+            } else if (preset !== 'none' && preset !== 'upload') {
+                diagramHtml = SVG_PRESETS[preset];
             }
 
             const newId = Date.now();
@@ -550,29 +1078,25 @@
                     document.getElementById('opt-d').value.trim() || 'Đáp án D'
                 ];
                 const correct = parseInt(document.getElementById('opt-correct').value, 10);
-                questionBank.unshift({
-                    id: newId,
-                    topic,
-                    type: 'mcq',
-                    level: 'Tự soạn',
-                    question: qText,
-                    options: opts,
-                    correct
-                });
+                questionBank.unshift({ id: newId, part: 'Phần I', topic, question: qText, diagram: diagramHtml, options: opts, correct });
+            } else if (type === 'tf') {
+                const subLabels = ['a', 'b', 'c', 'd'];
+                const statements = subLabels.map((lbl, idx) => ({
+                    text: document.getElementById(`tf-stmt-${idx}`).value.trim() || `Mệnh đề ${lbl})`,
+                    ans: document.getElementById(`tf-ans-${idx}`).value === 'true'
+                }));
+                questionBank.unshift({ id: newId, part: 'Phần II', topic, question: qText, diagram: diagramHtml, statements });
             } else {
-                const sol = document.getElementById('opt-solution').value.trim() || 'Học sinh tự trình bày lời giải.';
-                questionBank.unshift({
-                    id: newId,
-                    topic,
-                    type: 'essay',
-                    level: 'Tự soạn',
-                    question: qText,
-                    solution: sol
-                });
+                const ans = document.getElementById('opt-short-answer').value.trim() || '0';
+                questionBank.unshift({ id: newId, part: 'Phần III', topic, question: qText, diagram: diagramHtml, answer: ans });
             }
 
+            saveCustomQuestionsToStorage();
             selectedIds.push(newId);
             document.getElementById('new-question-text').value = '';
+            document.getElementById('new-diagram-preset').value = 'none';
+            uploadedImageBase64 = '';
+            previewNewDiagram();
             renderBank();
             renderExam();
             switchTab('tab-info');
@@ -591,12 +1115,21 @@
                 .map(id => questionBank.find(q => q.id === id))
                 .filter(Boolean);
 
-            // Update sidebar mini-list
+            const p1List = selectedQuestions.filter(q => q.part === 'Phần I');
+            const p2List = selectedQuestions.filter(q => q.part === 'Phần II');
+            const p3List = selectedQuestions.filter(q => q.part === 'Phần III');
+
+            document.getElementById('stat-p1').textContent = p1List.length;
+            document.getElementById('stat-p2').textContent = p2List.length;
+            document.getElementById('stat-p3').textContent = p3List.length;
             document.getElementById('selected-count').textContent = selectedQuestions.length;
+
             const sideList = document.getElementById('selected-list');
             sideList.innerHTML = selectedQuestions.map((q, idx) => `
                 <div class="flex items-center justify-between bg-noc-bg border border-noc-border rounded px-2.5 py-1.5 text-xs">
-                    <span class="truncate pr-2 text-zinc-300"><b>Câu ${idx + 1}:</b> ${q.question.replace(/\$/g, '')}</span>
+                    <span class="truncate pr-2 text-zinc-300">
+                        <span class="text-rose-400 font-semibold">[${q.part}]</span> <b>#${idx + 1}:</b> ${formatPlainMathText(q.question).replace(/<[^>]+>/g, '')}
+                    </span>
                     <div class="flex items-center gap-1 shrink-0">
                         <button onclick="moveQuestion(${idx}, -1)" class="p-0.5 hover:text-white text-zinc-500" title="Lên">↑</button>
                         <button onclick="moveQuestion(${idx}, 1)" class="p-0.5 hover:text-white text-zinc-500" title="Xuống">↓</button>
@@ -605,28 +1138,42 @@
                 </div>
             `).join('');
 
-            // Phân tách Trắc nghiệm và Tự luận
-            const mcqQuestions = selectedQuestions.filter(q => q.type === 'mcq');
-            const essayQuestions = selectedQuestions.filter(q => q.type === 'essay');
-
             const gridClass = cols === '4' ? 'grid-cols-4' : (cols === '2' ? 'grid-cols-2' : 'grid-cols-1');
             const letters = ['A', 'B', 'C', 'D'];
+            const subLetters = ['a', 'b', 'c', 'd'];
 
-            let qIndex = 1;
-
-            const mcqHtml = mcqQuestions.length > 0 ? `
+            const part1Html = p1List.length > 0 ? `
                 <div class="mt-4">
-                    <p class="font-bold uppercase mb-2">PHẦN I. CÂU HỎI TRẮC NGHIỆM KHÁCH QUAN</p>
+                    <p class="font-bold uppercase mb-1.5">PHẦN I. Câu trắc nghiệm nhiều phương án lựa chọn. Thí sinh trả lời từ câu 1 đến câu ${p1List.length}. Mỗi câu hỏi thí sinh chỉ chọn một phương án.</p>
                     <div class="space-y-3">
-                        ${mcqQuestions.map(q => {
-                            const currentNum = qIndex++;
+                        ${p1List.map((q, idx) => {
+                            const num = idx + 1;
+                            if (q.diagram) {
+                                return `
+                                    <div class="break-inside-avoid">
+                                        <div class="flex items-start justify-between gap-4">
+                                            <div class="flex-1">
+                                                <p><b>Câu ${num}.</b> ${formatPlainMathText(q.question)}</p>
+                                                <div class="grid grid-cols-2 gap-y-1.5 gap-x-4 mt-2 pl-2">
+                                                    ${q.options.map((opt, i) => `
+                                                        <div class="${showAnswerKey && q.correct === i ? 'font-bold underline text-red-700' : ''}">
+                                                            <b>${letters[i]}.</b> ${formatPlainMathText(opt)}
+                                                        </div>
+                                                    `).join('')}
+                                                </div>
+                                            </div>
+                                            <div class="w-[180px] shrink-0 text-center exam-diagram">${q.diagram}</div>
+                                        </div>
+                                    </div>
+                                `;
+                            }
                             return `
-                                <div>
-                                    <p><b>Câu ${currentNum}.</b> ${q.question}</p>
+                                <div class="break-inside-avoid">
+                                    <p><b>Câu ${num}.</b> ${formatPlainMathText(q.question)}</p>
                                     <div class="grid ${gridClass} gap-2 mt-1 pl-2">
                                         ${q.options.map((opt, i) => `
                                             <div class="${showAnswerKey && q.correct === i ? 'font-bold underline text-red-700' : ''}">
-                                                <b>${letters[i]}.</b> ${opt}
+                                                <b>${letters[i]}.</b> ${formatPlainMathText(opt)}
                                             </div>
                                         `).join('')}
                                     </div>
@@ -637,16 +1184,39 @@
                 </div>
             ` : '';
 
-            const essayHtml = essayQuestions.length > 0 ? `
+            const part2Html = p2List.length > 0 ? `
                 <div class="mt-5">
-                    <p class="font-bold uppercase mb-2">PHẦN II. CÂU HỎI TỰ LUẬN</p>
-                    <div class="space-y-3">
-                        ${essayQuestions.map(q => {
-                            const currentNum = qIndex++;
+                    <p class="font-bold uppercase mb-1.5">PHẦN II. Câu trắc nghiệm đúng sai. Thí sinh trả lời từ câu 1 đến câu ${p2List.length}. Trong mỗi ý a), b), c), d) ở mỗi câu, thí sinh chọn đúng hoặc sai.</p>
+                    <div class="space-y-4">
+                        ${p2List.map((q, idx) => {
+                            const num = idx + 1;
+                            const stmtHtml = `
+                                <div class="space-y-1 mt-1.5 pl-2">
+                                    ${q.statements.map((st, sIdx) => `
+                                        <div class="flex items-start justify-between gap-2">
+                                            <span><b>${subLetters[sIdx]})</b> ${formatPlainMathText(st.text)}</span>
+                                            ${showAnswerKey ? `<span class="font-bold shrink-0 ${st.ans ? 'text-emerald-700' : 'text-red-700'}">[${st.ans ? 'ĐÚNG' : 'SAI'}]</span>` : ''}
+                                        </div>
+                                    `).join('')}
+                                </div>
+                            `;
+                            if (q.diagram) {
+                                return `
+                                    <div class="break-inside-avoid">
+                                        <div class="flex items-start justify-between gap-4">
+                                            <div class="flex-1">
+                                                <p><b>Câu ${num}.</b> ${formatPlainMathText(q.question)}</p>
+                                                ${stmtHtml}
+                                            </div>
+                                            <div class="w-[180px] shrink-0 text-center exam-diagram">${q.diagram}</div>
+                                        </div>
+                                    </div>
+                                `;
+                            }
                             return `
-                                <div>
-                                    <p><b>Câu ${currentNum}.</b> ${q.question}</p>
-                                    ${showAnswerKey ? `<div class="mt-1 p-2 bg-gray-100 border-l-2 border-red-700 text-sm"><i>Hướng dẫn giải:</i> ${q.solution}</div>` : ''}
+                                <div class="break-inside-avoid">
+                                    <p><b>Câu ${num}.</b> ${formatPlainMathText(q.question)}</p>
+                                    ${stmtHtml}
                                 </div>
                             `;
                         }).join('')}
@@ -654,73 +1224,380 @@
                 </div>
             ` : '';
 
-            // Bảng đáp án cuối đề khi bật "Hiện đáp án"
-            const answerTableHtml = (showAnswerKey && mcqQuestions.length > 0) ? `
-                <div class="mt-8 pt-4 border-t-2 border-black">
-                    <p class="font-bold uppercase text-center mb-2">BẢNG ĐÁP ÁN TRẮC NGHIỆM - MÃ ĐỀ ${code}</p>
-                    <table class="w-full border-collapse border border-black text-center text-sm">
-                        <tr>
-                            <th class="border border-black p-1 bg-gray-100">Câu</th>
-                            ${mcqQuestions.map((_, i) => `<td class="border border-black p-1 font-bold">${i + 1}</td>`).join('')}
-                        </tr>
-                        <tr>
-                            <th class="border border-black p-1 bg-gray-100">Đáp án</th>
-                            ${mcqQuestions.map(q => `<td class="border border-black p-1 font-bold text-red-700">${letters[q.correct]}</td>`).join('')}
-                        </tr>
-                    </table>
+            const part3Html = p3List.length > 0 ? `
+                <div class="mt-5">
+                    <p class="font-bold uppercase mb-1.5">PHẦN III. Câu trắc nghiệm trả lời ngắn. Thí sinh trả lời từ câu 1 đến câu ${p3List.length}.</p>
+                    <div class="space-y-3">
+                        ${p3List.map((q, idx) => {
+                            const num = idx + 1;
+                            const ansBadge = showAnswerKey ? `<span class="ml-2 px-1.5 py-0.5 bg-red-50 border border-red-700 text-red-700 font-bold text-xs rounded">Đáp án: ${q.answer}</span>` : '';
+                            if (q.diagram) {
+                                return `
+                                    <div class="break-inside-avoid">
+                                        <div class="flex items-start justify-between gap-4">
+                                            <div class="flex-1">
+                                                <p><b>Câu ${num}.</b> ${formatPlainMathText(q.question)}${ansBadge}</p>
+                                            </div>
+                                            <div class="w-[180px] shrink-0 text-center exam-diagram">${q.diagram}</div>
+                                        </div>
+                                    </div>
+                                `;
+                            }
+                            return `
+                                <div class="break-inside-avoid">
+                                    <p><b>Câu ${num}.</b> ${formatPlainMathText(q.question)}${ansBadge}</p>
+                                </div>
+                            `;
+                        }).join('')}
+                    </div>
+                </div>
+            ` : '';
+
+            const keySummaryHtml = showAnswerKey ? `
+                <div class="mt-7 pt-4 border-t-2 border-black break-inside-avoid space-y-3 text-sm">
+                    <p class="font-bold uppercase text-center">HƯỚNG DẪN ĐÁP ÁN CHUẨN THPT - MÃ ĐỀ ${code}</p>
+                    ${p1List.length > 0 ? `
+                        <div>
+                            <p class="font-bold mb-1">Phần I (Trắc nghiệm 4 lựa chọn):</p>
+                            <table class="w-full border-collapse border border-black text-center text-xs">
+                                <tr>
+                                    <th class="border border-black p-1 bg-gray-100">Câu</th>
+                                    ${p1List.map((_, i) => `<td class="border border-black p-1 font-bold">${i + 1}</td>`).join('')}
+                                </tr>
+                                <tr>
+                                    <th class="border border-black p-1 bg-gray-100">Đáp án</th>
+                                    ${p1List.map(q => `<td class="border border-black p-1 font-bold text-red-700">${letters[q.correct]}</td>`).join('')}
+                                </tr>
+                            </table>
+                        </div>
+                    ` : ''}
+                    ${p2List.length > 0 ? `
+                        <div>
+                            <p class="font-bold mb-1">Phần II (Đúng / Sai):</p>
+                            <div class="grid grid-cols-2 gap-2 text-xs">
+                                ${p2List.map((q, i) => `
+                                    <div class="border border-black p-1.5">
+                                        <b>Câu ${i + 1}:</b> ${q.statements.map((st, sIdx) => `${subLetters[sIdx]}) ${st.ans ? 'Đ' : 'S'}`).join(' - ')}
+                                    </div>
+                                `).join('')}
+                            </div>
+                        </div>
+                    ` : ''}
+                    ${p3List.length > 0 ? `
+                        <div>
+                            <p class="font-bold mb-1">Phần III (Trả lời ngắn):</p>
+                            <div class="flex flex-wrap gap-2 text-xs">
+                                ${p3List.map((q, i) => `
+                                    <span class="border border-black px-2 py-1"><b>Câu ${i + 1}:</b> <span class="text-red-700 font-bold">${q.answer}</span></span>
+                                `).join('')}
+                            </div>
+                        </div>
+                    ` : ''}
                 </div>
             ` : '';
 
             const printArea = document.getElementById('print-area');
             printArea.innerHTML = `
-                <!-- Quốc hiệu & Tiêu đề đề thi -->
-                <div class="flex justify-between items-start text-center border-b border-black pb-3">
+                <div class="flex justify-between items-start text-center border-b border-black pb-2.5">
                     <div class="w-5/12">
-                        <p class="text-[11pt] uppercase">${org}</p>
-                        <p class="text-[11pt] font-bold uppercase underline">${school}</p>
-                        <p class="text-[10pt] italic mt-1">(Đề thi có ${selectedQuestions.length} câu)</p>
+                        <p class="text-[10.5pt] uppercase">${org}</p>
+                        <p class="text-[10.5pt] font-bold uppercase underline">${school}</p>
+                        <p class="text-[9.5pt] italic mt-1">(Đề thi có ${selectedQuestions.length} câu / ${p1List.length + p2List.length + p3List.length === 22 ? 'Chuẩn 22 câu' : 'Tùy chỉnh'})</p>
                     </div>
                     <div class="w-7/12">
-                        <p class="text-[11pt] font-bold uppercase">${title}</p>
-                        <p class="text-[11pt] font-bold uppercase mt-0.5">Môn: ${subject}</p>
-                        <p class="text-[10pt] italic">Thời gian làm bài: ${time}, không kể thời gian phát đề</p>
+                        <p class="text-[10.5pt] font-bold uppercase">${title}</p>
+                        <p class="text-[10.5pt] font-bold uppercase mt-0.5">Môn thi: ${subject}</p>
+                        <p class="text-[9.5pt] italic">Thời gian làm bài: ${time}, không kể thời gian phát đề</p>
                     </div>
                 </div>
-
-                <!-- Thông tin thí sinh & Mã đề -->
-                <div class="flex justify-between items-center mt-3 mb-4 text-[11pt]">
+                <div class="flex justify-between items-center mt-2.5 mb-3 text-[10.5pt]">
                     <div>
                         <p>Họ và tên thí sinh: ........................................................................</p>
                         <p class="mt-1">Số báo danh: ...................................................................................</p>
                     </div>
-                    <div class="border-2 border-black px-3 py-1 font-bold">
-                        Mã đề: ${code}
-                    </div>
+                    <div class="border-2 border-black px-3 py-1 font-bold">Mã đề: ${code}</div>
                 </div>
-
-                <!-- Nội dung câu hỏi -->
                 ${selectedQuestions.length === 0 
-                    ? '<div class="text-center text-gray-400 italic py-20">Chưa có câu hỏi nào trong đề. Hãy chọn câu hỏi ở cột bên trái.</div>' 
-                    : mcqHtml + essayHtml}
-
-                ${selectedQuestions.length > 0 ? '<p class="text-center font-bold mt-8">--- HẾT ---</p>' : ''}
-                ${answerTableHtml}
+                    ? '<div class="text-center text-gray-400 italic py-20">Chưa có câu hỏi nào trong đề. Hãy chọn câu hỏi ở cột bên trái hoặc bấm "Nạp đủ mẫu 22 câu".</div>' 
+                    : part1Html + part2Html + part3Html}
+                ${selectedQuestions.length > 0 ? '<p class="text-center font-bold mt-6">--- HẾT ---</p>' : ''}
+                ${keySummaryHtml}
             `;
 
             triggerMathRender(printArea);
         }
 
+        function formatPlainMathText(raw) {
+            if (!raw) return '';
+            return raw.replace(/\$([^$]+)\$/g, (_, expr) => {
+                let s = expr
+                    .replace(/\\frac\{([^{}]+)\}\{([^{}]+)\}/g, '($1)/($2)')
+                    .replace(/\\sqrt\{([^{}]+)\}/g, '√($1)')
+                    .replace(/\\int_\{([^{}]+)\}\^\{([^{}]+)\}/g, '∫[$1→$2]')
+                    .replace(/\\vec\{([^{}]+)\}/g, '$1⃗')
+                    .replace(/\\pi/g, 'π')
+                    .replace(/\\infty/g, '∞')
+                    .replace(/\\perp/g, '⊥')
+                    .replace(/\\le/g, '≤')
+                    .replace(/\\ge/g, '≥')
+                    .replace(/\\cdot/g, '·')
+                    .replace(/\\circ/g, '°')
+                    .replace(/\\log_(\d+)/g, 'log_$1')
+                    .replace(/\\sin/g, 'sin')
+                    .replace(/\\cos/g, 'cos')
+                    .replace(/\\tan/g, 'tan')
+                    .replace(/\\,/g, ' ')
+                    .replace(/\\/g, '')
+                    .replace(/[{}]/g, '');
+                return `<span class="font-medium">${s.trim()}</span>`;
+            });
+        }
+
         function triggerMathRender(element) {
-            if (window.renderMathInElement) {
-                renderMathInElement(element, {
-                    delimiters: [
-                        { left: '$$', right: '$$', display: true },
-                        { left: '$', right: '$', display: false }
-                    ],
-                    throwOnError: false
-                });
+            if (!element) return;
+            const targets = element.querySelectorAll('.math-render, p, span, div, li, td');
+            targets.forEach(el => {
+                if (el.children.length === 0 && el.textContent.includes('$')) {
+                    el.innerHTML = formatPlainMathText(el.textContent);
+                }
+            });
+        }
+
+        function loadSavedCustomQuestions() {
+            try {
+                const raw = localStorage.getItem(STORAGE_KEY_BANK);
+                if (raw) {
+                    const saved = JSON.parse(raw);
+                    if (Array.isArray(saved) && saved.length > 0) {
+                        const existingIds = new Set(questionBank.map(q => q.id));
+                        saved.forEach(item => {
+                            if (!existingIds.has(item.id)) {
+                                questionBank.unshift(item);
+                            }
+                        });
+                    }
+                }
+            } catch (e) {
+                console.warn('Không đọc được dữ liệu lưu cục bộ:', e);
             }
+        }
+
+        function saveCustomQuestionsToStorage() {
+            try {
+                const customItems = questionBank.filter(q => q.id > 1000);
+                localStorage.setItem(STORAGE_KEY_BANK, JSON.stringify(customItems));
+            } catch (e) {
+                console.warn('Không lưu được dữ liệu cục bộ:', e);
+            }
+        }
+
+        function switchCreateMode(mode) {
+            const isImport = mode === 'import';
+            document.getElementById('create-mode-import').classList.toggle('hidden', !isImport);
+            document.getElementById('create-mode-manual').classList.toggle('hidden', isImport);
+
+            const btnImp = document.getElementById('btn-mode-import');
+            const btnMan = document.getElementById('btn-mode-manual');
+            if (isImport) {
+                btnImp.className = 'py-1.5 text-xs font-semibold rounded bg-noc-accent text-white transition';
+                btnMan.className = 'py-1.5 text-xs font-medium rounded text-zinc-400 hover:text-white transition';
+            } else {
+                btnMan.className = 'py-1.5 text-xs font-semibold rounded bg-noc-accent text-white transition';
+                btnImp.className = 'py-1.5 text-xs font-medium rounded text-zinc-400 hover:text-white transition';
+            }
+        }
+
+        function handleFileDrop(event) {
+            event.preventDefault();
+            const dz = document.getElementById('file-dropzone');
+            dz.classList.remove('border-noc-accent', 'bg-rose-950/20');
+            const file = event.dataTransfer.files[0];
+            if (file) processUploadedExamFile(file);
+        }
+
+        function handleImportFile(event) {
+            const file = event.target.files[0];
+            if (file) processUploadedExamFile(file);
+            event.target.value = '';
+        }
+
+        async function processUploadedExamFile(file) {
+            const statusEl = document.getElementById('import-status');
+            statusEl.classList.remove('hidden');
+            statusEl.innerHTML = `⏳ Đang đọc tệp <b>${file.name}</b>...`;
+
+            const ext = file.name.split('.').pop().toLowerCase();
+            try {
+                let extractedText = '';
+                if (ext === 'txt') {
+                    extractedText = await file.text();
+                } else if (ext === 'docx') {
+                    if (!window.mammoth) throw new Error('Thư viện đọc Word chưa tải xong, vui lòng thử lại.');
+                    const arrayBuffer = await file.arrayBuffer();
+                    const result = await mammoth.extractRawText({ arrayBuffer });
+                    extractedText = result.value;
+                } else if (ext === 'pdf') {
+                    if (!window.pdfjsLib) throw new Error('Thư viện đọc PDF chưa tải xong, vui lòng thử lại.');
+                    pdfjsLib.GlobalWorkerOptions.workerSrc = 'https://cdnjs.cloudflare.com/ajax/libs/pdf.js/3.11.174/pdf.worker.min.js';
+                    const arrayBuffer = await file.arrayBuffer();
+                    const pdf = await pdfjsLib.getDocument({ data: arrayBuffer }).promise;
+                    let pagesText = [];
+                    for (let i = 1; i <= pdf.numPages; i++) {
+                        const page = await pdf.getPage(i);
+                        const textContent = await page.getTextContent();
+                        const pageStr = textContent.items.map(item => item.str).join(' ');
+                        pagesText.push(pageStr);
+                    }
+                    extractedText = pagesText.join('\n');
+                } else {
+                    throw new Error('Định dạng không hỗ trợ. Vui lòng dùng file .PDF, .DOCX hoặc .TXT.');
+                }
+
+                runExamTextParser(extractedText, file.name);
+            } catch (err) {
+                statusEl.innerHTML = `<span class="text-rose-400">❌ Lỗi đọc file: ${err.message}</span>`;
+            }
+        }
+
+        function parsePastedText() {
+            const raw = document.getElementById('paste-raw-text').value.trim();
+            if (!raw) {
+                alert('Vui lòng dán nội dung đề thi vào ô trống trước!');
+                return;
+            }
+            const statusEl = document.getElementById('import-status');
+            statusEl.classList.remove('hidden');
+            runExamTextParser(raw, 'Văn bản dán trực tiếp');
+        }
+
+        function runExamTextParser(rawText, sourceName) {
+            const statusEl = document.getElementById('import-status');
+            const defaultTopic = document.getElementById('import-default-topic').value;
+            const autoAddToExam = document.getElementById('import-auto-add-exam').checked;
+
+            // Nhận diện câu theo mẫu "câu 1:", "câu 2:" (không phân biệt hoa/thường)
+            let normalized = rawText
+                .replace(/\r\n/g, '\n')
+                .replace(/(PHẦN\s+(?:I|II|III|1|2|3)\b)/gi, '\n$1\n')
+                .replace(/(?:^|\s|[^\p{L}\d_])(câu\s+\d+\s*:)/giu, '\n$1');
+
+            const blocks = normalized.split(/\n(?=câu\s+\d+\s*:)/gi)
+                .map(b => b.trim())
+                .filter(b => /^câu\s+\d+\s*:/i.test(b));
+
+            let currentSectionHint = null;
+            const sectionMarkers = [];
+            const secRegex = /PHẦN\s+(I{1,3}|[123])\b/gi;
+            let m;
+            while ((m = secRegex.exec(normalized)) !== null) {
+                const tag = m[1].toUpperCase();
+                const partLabel = (tag === 'I' || tag === '1') ? 'Phần I' : ((tag === 'II' || tag === '2') ? 'Phần II' : 'Phần III');
+                sectionMarkers.push({ pos: m.index, part: partLabel });
+            }
+
+            const importedBatch = blocks.map((block, idx) => {
+                const blockPos = normalized.indexOf(block);
+                sectionMarkers.forEach(sm => {
+                    if (sm.pos <= blockPos) currentSectionHint = sm.part;
+                });
+
+                let body = block.replace(/^câu\s+\d+\s*:\s*/i, '').trim();
+
+                let detectedAns = null;
+                const ansMatch = body.match(/(?:Đáp án|Đáp số|Lời giải)\s*[:\.]\s*([^\n]+)/i);
+                if (ansMatch) {
+                    detectedAns = ansMatch[1].trim();
+                    body = body.replace(ansMatch[0], '').trim();
+                }
+
+                const optMatch = body.match(/([\s\S]*?)\bA[\.:]\s*([\s\S]*?)\bB[\.:]\s*([\s\S]*?)\bC[\.:]\s*([\s\S]*?)\bD[\.:]\s*([\s\S]*)/);
+                if (optMatch && (!currentSectionHint || currentSectionHint === 'Phần I')) {
+                    const qText = optMatch[1].trim();
+                    const opts = [optMatch[2].trim(), optMatch[3].trim(), optMatch[4].trim(), optMatch[5].trim()];
+                    let correctIdx = 0;
+                    if (detectedAns) {
+                        const letter = detectedAns.charAt(0).toUpperCase();
+                        const mapIdx = { 'A': 0, 'B': 1, 'C': 2, 'D': 3 };
+                        if (mapIdx[letter] !== undefined) correctIdx = mapIdx[letter];
+                    }
+                    return {
+                        id: Date.now() + idx + Math.floor(Math.random() * 1000),
+                        part: 'Phần I',
+                        topic: defaultTopic,
+                        question: qText,
+                        diagram: null,
+                        options: opts,
+                        correct: correctIdx
+                    };
+                }
+
+                const tfMatch = body.match(/([\s\S]*?)\ba\)\s*([\s\S]*?)\bb\)\s*([\s\S]*?)\bc\)\s*([\s\S]*?)\bd\)\s*([\s\S]*)/);
+                if (tfMatch) {
+                    const qText = tfMatch[1].trim();
+                    const rawStmts = [tfMatch[2].trim(), tfMatch[3].trim(), tfMatch[4].trim(), tfMatch[5].trim()];
+                    const statements = rawStmts.map(st => {
+                        const isFalse = /\[(?:S|SAI)\]|\(S\)/i.test(st);
+                        const cleanSt = st.replace(/\[(?:Đ|S|ĐÚNG|SAI)\]|\((?:Đ|S)\)/gi, '').trim();
+                        return { text: cleanSt, ans: !isFalse };
+                    });
+                    return {
+                        id: Date.now() + idx + Math.floor(Math.random() * 1000),
+                        part: 'Phần II',
+                        topic: defaultTopic,
+                        question: qText,
+                        diagram: null,
+                        statements
+                    };
+                }
+
+                return {
+                    id: Date.now() + idx + Math.floor(Math.random() * 1000),
+                    part: 'Phần III',
+                    topic: defaultTopic,
+                    question: body,
+                    diagram: null,
+                    answer: detectedAns || '0'
+                };
+            });
+
+            if (importedBatch.length === 0) {
+                statusEl.innerHTML = `<span class="text-amber-400">⚠️ Chưa nhận diện được câu nào từ <b>${sourceName}</b>. Hãy dùng định dạng <b>câu 1:</b>, <b>câu 2:</b>...</span>`;
+                document.getElementById('parsed-preview-wrapper').classList.add('hidden');
+                return;
+            }
+
+            parsedImportQuestions = importedBatch;
+            [...importedBatch].reverse().forEach(q => {
+                questionBank.unshift(q);
+                if (autoAddToExam) {
+                    selectedIds.push(q.id);
+                }
+            });
+            saveCustomQuestionsToStorage();
+            renderBank();
+            renderExam();
+
+            statusEl.innerHTML = `✅ Đã đọc <b>${sourceName}</b> và đưa thẳng <b>${importedBatch.length}</b> câu (dạng <b>câu 1: ...</b>) vào Ngân hàng đề${autoAddToExam ? ' & đề hiện tại' : ''}!`;
+            renderParsedPreview();
+        }
+
+        function renderParsedPreview() {
+            const wrapper = document.getElementById('parsed-preview-wrapper');
+            const listEl = document.getElementById('parsed-preview-list');
+            document.getElementById('parsed-count').textContent = parsedImportQuestions.length;
+            wrapper.classList.remove('hidden');
+
+            listEl.innerHTML = parsedImportQuestions.map((q, idx) => `
+                <div class="p-2 rounded bg-noc-bg border border-noc-border text-xs">
+                    <div class="flex items-center justify-between mb-0.5">
+                        <span class="text-emerald-400 font-semibold">câu ${idx + 1}:</span>
+                        <span class="px-1.5 py-0.2 text-[10px] rounded bg-rose-950 text-rose-300 font-semibold">${q.part}</span>
+                    </div>
+                    <p class="text-zinc-300 leading-snug line-clamp-2">${formatPlainMathText(q.question)}</p>
+                </div>
+            `).join('');
         }
     </script>
 </body>
 </html>
+
